@@ -34,8 +34,19 @@ export default function SidePanel(props: Props) {
     useEffect(() => {
         const el = movesRef.current;
         if (!el) return;
-        el.querySelector('[aria-current="step"]')?.scrollIntoView({ block: 'nearest' });
-        if (props.viewedPly === 0) el.scrollTop = 0;
+        if (props.viewedPly === 0) {
+            el.scrollTop = 0;
+            return;
+        }
+
+        const activeMove = el.querySelector('[aria-current="step"]');
+        if (!activeMove) return;
+
+        const { top, bottom } = activeMove.getBoundingClientRect();
+        const listTop = el.getBoundingClientRect().top + el.clientTop;
+        const listBottom = listTop + el.clientHeight;
+        if (top < listTop) el.scrollTop += top - listTop;
+        else if (bottom > listBottom) el.scrollTop += bottom - listBottom;
     }, [props.viewedPly]);
 
     return (
