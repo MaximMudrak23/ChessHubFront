@@ -30,7 +30,11 @@ export const useUserStore = create<UserStore>(set => ({
         backgroundOverride: null,
     }),
 
-    setUser: (user) => set({user}),
+    setUser: (user) => set(state => {
+        if (!state.user || state.user.id !== user.id) return state;
+
+        return { user: user.role === state.user.role ? user : { ...user, role: state.user.role } };
+    }),
     setBackgroundOverride: backgroundOverride => set({backgroundOverride}),
 
     finishLoading: () => set({

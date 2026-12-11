@@ -10,6 +10,7 @@ const server = await createServer({
 after(() => server.close());
 
 const { login, registerStart } = await server.ssrLoadModule('/src/api/authApi.ts');
+const { useUserStore } = await server.ssrLoadModule('/src/store/userStore.ts');
 const { pollRegisterStatus } = await server.ssrLoadModule(
     '/src/pages/WelcomePage/components/WelcomeForm/components/InputsFolder/components/SignUpWaitingEmail/pollRegisterStatus.ts'
 );
@@ -23,6 +24,25 @@ const auth = { token: 'test-token', user };
 function json(data, status = 200) {
     return Response.json(data, { status });
 }
+
+test('only authentication can set the current role, and stale user updates cannot restore admin', t => {
+    const store = useUserStore.getState();
+    t.after(store.logout);
+    const admin = { id: 'admin-account', name: 'Admin', role: 'admin' };
+    const player = { id: 'player-account', name: 'Player', role: 'user' };
+
+    store.setAuth(admin, 'admin-token');
+    store.logout();
+    store.setUser(admin);
+    assert.equal(useUserStore.getState().user, null);
+
+    store.setAuth(player, 'player-token');
+    store.setUser(admin);
+    assert.deepEqual(useUserStore.getState().user, player);
+
+    store.setUser({ ...player, name: 'Updated player', role: 'admin' });
+    assert.deepEqual(useUserStore.getState().user, { ...player, name: 'Updated player' });
+});
 
 async function tick(t, milliseconds = 3000) {
     t.mock.timers.tick(milliseconds);
