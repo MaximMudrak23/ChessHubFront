@@ -462,8 +462,17 @@ try {
     await waitFor('__state().isActive && document.querySelector("[data-chess-board]")');
     await evaluate('__update(__fixture(3,{status:"finished",finishedReason:"resignation"}))');
     await waitFor('!__state().isActive');
-    assert.equal(await evaluate(resultOpen),false,'spectators do not see the result modal');
-    console.log('PASS cached active-game entry, completion in history and spectators keep result hidden');
+    await waitFor(resultOpen);
+    await click('Close game result');
+    await key('ArrowLeft'); await ply(2);
+    await key('ArrowRight'); await ply(3);
+    await evaluate('__reconnect()');
+    await pause(80);
+    assert.equal(await evaluate(resultOpen),false,'spectator result appears only once');
+    await evaluate('__renderGame()');
+    await waitFor('!__state().isActive && document.querySelector("[data-chess-board]")');
+    assert.equal(await evaluate(resultOpen),false,'entering a finished game as a spectator keeps the result hidden');
+    console.log('PASS replay entry and completion in history keep result hidden; live spectators see it once');
 
     await evaluate('__server=__fixture(2,{status:"finished",finishedReason:"resignation"}); __renderGame()');
     await waitFor('__state().latestPly===2 && !__state().isActive && document.querySelector("[data-chess-board]")');
