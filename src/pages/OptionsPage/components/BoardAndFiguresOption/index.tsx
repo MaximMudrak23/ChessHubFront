@@ -119,7 +119,12 @@ export default function BoardAndFiguresOption() {
                                     onClick={preview.onSelect}
                                     disabled={isSaving}
                                 >
-                                    <img src={preview.src} alt='' draggable={false} />
+                                    <img
+                                        className={selectedIndex === 0 ? s.board_thumbnail : undefined}
+                                        src={preview.src}
+                                        alt=''
+                                        draggable={false}
+                                    />
                                 </button>
                             ))}
                         </div>

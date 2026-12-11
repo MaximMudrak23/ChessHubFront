@@ -1,12 +1,12 @@
-// Add a file to public/backgrounds and register its name and URL here.
 export const BACKGROUNDS = {
     default: { name: 'Default', url: '/backgrounds/default.jpg' },
     'red-bull': { name: 'Red Bull', url: '/backgrounds/red-bull.webp' },
     wood: { name: 'Wood', url: '/backgrounds/wood.png' },
     'dark-mac': { name: 'Dark Mac', url: '/backgrounds/dark-mac.jpg' },
     city: { name: 'City', url: '/backgrounds/city.png' },
+    cathedral: { name: 'Cathedral', url: '/backgrounds/cathedral.webp' },
 };
-// Add an 8×8 board image and thumbnail to public/boards/<id> and register them here.
+
 export const BOARDS = {
     water: {
         name: 'Water',
@@ -22,7 +22,43 @@ export const BOARDS = {
         blackLettersColor: '#FFF5EB',
         whiteLettersColor: '#488BA3',
     },
+    walnut: {
+        name: 'Walnut',
+        preview: '/boards/walnut/preview.png',
+        image: '/boards/walnut/board.png',
+        blackLettersColor: '#FFF3DF',
+        whiteLettersColor: '#3B2517',
+    },
+    dark_wood: {
+        name: 'Dark Wood',
+        preview: '/boards/dark-wood/preview.webp',
+        image: '/boards/dark-wood/board.webp',
+        blackLettersColor: '#FFF3DF',
+        whiteLettersColor: '#3B2517',
+    },
+    blue: {
+        name: 'Blue',
+        preview: '/boards/blue/preview.png',
+        image: '/boards/blue/board.png',
+        blackLettersColor: '#FAF8EB',
+        whiteLettersColor: '#274461',
+    },
+    brown: {
+        name: 'Brown',
+        preview: '/boards/brown/preview.png',
+        image: '/boards/brown/board.png',
+        blackLettersColor: '#1B1009',
+        whiteLettersColor: '#61432B',
+    },
+    stone: {
+        name: 'Stone',
+        preview: '/boards/stone/preview.png',
+        image: '/boards/stone/board.webp',
+        blackLettersColor: '#16241C',
+        whiteLettersColor: '#405246',
+    },
 };
+
 function createPieceSet(folder: string, name: string) {
     const path = `/chess-pieces/${folder}`;
 
@@ -66,7 +102,10 @@ export const CHESS_PIECES = {
     set17: createPieceSet('set-17', 'Set 17'),
     set18: createPieceSet('set-18', 'Set 18'),
     set19: createPieceSet('set-19', 'Set 19'),
+    set20: createPieceSet('set-20', 'Set 20'),
+    set21: createPieceSet('set-21', 'Set 21'),
 };
+
 export const CHESS_SOUNDS = {
     capture: '/chess-sounds/capture.mp3',
     castle: '/chess-sounds/castle.mp3',
@@ -78,15 +117,18 @@ export const CHESS_SOUNDS = {
     notify: '/chess-sounds/notify.mp3',
     promote: '/chess-sounds/promote.mp3',
 };
+
 export const LOGO = {
     logo: '/logo/logo.png',
     newLogo: '/logo/new-logo.png',
 };
+
 export const SPLASH_SCREEN = {
     background: '/splash-screen/background.png',
     leftHand: '/splash-screen/left-hand.png',
     rightHand: '/splash-screen/right-hand.png',
 };
+
 export const SVG = {
     checkmarkLogin: '/svg/checkmark-login.svg',
     checkmark: '/svg/checkmark.svg',
