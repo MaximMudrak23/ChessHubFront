@@ -1,17 +1,19 @@
 import s from './styles.module.scss'
 import ChessBoard from './components/ChessBoard'
 import SidePanel from './components/SidePanel'
-import { useUserStore } from '@/store/userStore'
+import { selectPieceDisplayMode, useUserStore } from '@/store/userStore'
 import { useGameStore } from '@/store/gameStore'
 import { useParams } from 'react-router-dom';
 import { useLoadGame } from './components/ChessBoard/hooks/useLoadGame'
 import { useGameSounds } from './hooks/useGameSounds'
 import { useMoveNavigation } from './hooks/useMoveNavigation'
+import { getMissingPieces } from './utils/capturedPieces'
 
 export default function GamePage() {
     const { id } = useParams();
 
     const user = useUserStore(s => s.user);
+    const pieceDisplayMode = useUserStore(selectPieceDisplayMode);
     const players = useGameStore(s => s.players);
     const currentTurn = useGameStore(s => s.currentTurn);
     const moves = useGameStore(s => s.moves);
@@ -36,6 +38,7 @@ export default function GamePage() {
     const currentUserSide = currentPlayer?.side ?? null;
     const perspective = currentPlayer?.side ?? 'white';
     const displayTurn = navigation.position?.currentTurn ?? currentTurn;
+    const displayedPieces = navigation.position?.pieces ?? pieces;
     const analysisMode = navigation.canNavigate && (!isActive || navigation.position !== null);
     const canInteract = !isMovePending && (analysisMode || (isActive && gameStatus === 'playing' &&
         currentUserSide !== null && currentUserSide === currentTurn));
@@ -51,13 +54,14 @@ export default function GamePage() {
                 perspective={perspective}
                 currentTurn={displayTurn}
                 winnerSide={winnerSide}
-                pieces={navigation.position?.pieces ?? pieces}
+                pieces={displayedPieces}
                 animationPieces={navigation.animationPieces}
                 lastMove={navigation.position ? navigation.position.lastMove : lastMove}
             />
             <SidePanel
                 players={players}
                 moves={moves}
+                missingPieces={getMissingPieces(displayedPieces, pieceDisplayMode)}
                 perspective={perspective}
                 currentTurn={displayTurn}
                 viewedPly={navigation.viewedPly}

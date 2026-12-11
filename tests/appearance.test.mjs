@@ -20,11 +20,14 @@ const server = await createServer({
     appType: 'custom',
 });
 const { socket } = await server.ssrLoadModule('/src/socket/socket.ts');
-const { useUserStore } = await server.ssrLoadModule('/src/store/userStore.ts');
+const { selectPieceDisplayMode, useUserStore } = await server.ssrLoadModule('/src/store/userStore.ts');
 const { getAppearance } = await server.ssrLoadModule('/src/utils/getAppearance.ts');
 const { saveAppearance } = await server.ssrLoadModule('/src/pages/OptionsPage/utils/saveAppearance.ts');
-const { me } = await server.ssrLoadModule('/src/api/authApi.ts');
+const { saveGameplay } = await server.ssrLoadModule('/src/pages/OptionsPage/utils/saveGameplay.ts');
+const { login, me } = await server.ssrLoadModule('/src/api/authApi.ts');
+const { default: OptionsPage } = await server.ssrLoadModule('/src/pages/OptionsPage/index.tsx');
 const { default: AppearanceOptions } = await server.ssrLoadModule('/src/pages/OptionsPage/components/BoardAndFiguresOption/index.tsx');
+const { default: GameplayOption } = await server.ssrLoadModule('/src/pages/OptionsPage/components/GameplayOption/index.tsx');
 const { default: ChessPieces } = await server.ssrLoadModule('/src/pages/GamePage/components/ChessBoard/components/ChessPieces/index.tsx');
 const { default: PromotionPicker } = await server.ssrLoadModule('/src/pages/GamePage/components/ChessBoard/components/PromotionPicker/index.tsx');
 const { default: BoardGrid } = await server.ssrLoadModule('/src/pages/GamePage/components/ChessBoard/components/BoardGrid/index.tsx');
@@ -69,6 +72,116 @@ function renderWithCurrentUser(component, props) {
         Object.assign(initial, previous);
     }
 }
+
+test('Options starts with Board & Figures followed by Gameplay', t => {
+    setup(t);
+    const markup = renderWithCurrentUser(OptionsPage);
+    assert.match(markup, /aria-pressed="true"[^>]*><span>Board &amp; Figures<\/span>[\s\S]*aria-pressed="false"[^>]*><span>Gameplay<\/span>/);
+});
+
+test('Gameplay offers both captured piece modes and selects missing pieces by default', t => {
+    setup(t);
+    const markup = renderWithCurrentUser(GameplayOption);
+    const modes = markup.match(/<input[^>]*name="captured-pieces-display"[^>]*>/g);
+
+    assert.match(markup, /Missing Opponent Pieces/);
+    assert.match(markup, /Net Piece Difference/);
+    assert.equal(modes.length, 2);
+    assert.match(modes[0], /checked=""/);
+    assert.doesNotMatch(modes[1], /checked=""/);
+});
+
+test('captured piece mode is restored from the authenticated profile over an old browser preference', async t => {
+    setup(t);
+    const key = `chesshub:piece-display:${savedUser.id}`;
+    storage.set(key, 'net-difference');
+    t.after(() => storage.delete(key));
+    const setAuth = useUserStore.getState().setAuth;
+    const fetch = t.mock.method(globalThis, 'fetch', async url => new URL(url).pathname === '/auth/login'
+        ? Response.json({ user: { ...savedUser, pieceDisplayMode: 'missing-pieces' }, token: 'appearance-token' })
+        : Response.json({ user: { ...savedUser, pieceDisplayMode: 'net-difference' } }));
+
+    const authenticated = await login('player@example.com', 'test-password');
+    setAuth(authenticated.user, authenticated.token);
+    assert.equal(selectPieceDisplayMode(useUserStore.getState()), 'missing-pieces');
+
+    const restored = await me(authenticated.token);
+    setAuth(restored.user, authenticated.token);
+    assert.equal(selectPieceDisplayMode(useUserStore.getState()), 'net-difference');
+    assert.deepEqual(fetch.mock.calls.map(call => new URL(call.arguments[0]).pathname), ['/auth/login', '/auth/me']);
+
+    const markup = renderWithCurrentUser(GameplayOption);
+    assert.match(markup, /<input[^>]*checked=""[^>]*value="net-difference"/);
+});
+
+test('gameplay PATCH saves the mode and preserves concurrent profile edits', async t => {
+    setup(t);
+    const pending = deferred();
+    const fetch = t.mock.method(globalThis, 'fetch', () => pending.promise);
+    const saving = saveGameplay('net-difference');
+
+    assert.equal(selectPieceDisplayMode(useUserStore.getState()), 'net-difference');
+    assert.match(renderWithCurrentUser(GameplayOption), /<fieldset[^>]*disabled=""/);
+    await saveGameplay('missing-pieces');
+    assert.equal(fetch.mock.callCount(), 1);
+    const [url, request] = fetch.mock.calls[0].arguments;
+    assert.equal(new URL(url).pathname, '/users/gameplay');
+    assert.equal(request.method, 'PATCH');
+    assert.equal(request.headers.Authorization, 'Bearer appearance-token');
+    assert.equal(request.headers['Content-Type'], 'application/json');
+    assert.deepEqual(JSON.parse(request.body), { pieceDisplayMode: 'net-difference' });
+
+    const profileEdit = { ...savedUser, menuBackground: 'wood' };
+    useUserStore.getState().setUser(profileEdit);
+    pending.resolve(Response.json({ user: { id: savedUser.id, pieceDisplayMode: 'net-difference' } }));
+    await saving;
+    assert.equal(useUserStore.getState().pendingPieceDisplayMode, null);
+    assert.deepEqual(useUserStore.getState().user, { ...profileEdit, pieceDisplayMode: 'net-difference' });
+    assert.equal(storage.has(`chesshub:piece-display:${savedUser.id}`), false);
+
+    useUserStore.getState().setUser({ ...profileEdit, name: 'Updated Player', pieceDisplayMode: 'missing-pieces' });
+    assert.equal(selectPieceDisplayMode(useUserStore.getState()), 'net-difference');
+    assert.equal(useUserStore.getState().user.name, 'Updated Player');
+});
+
+test('a failed gameplay save restores the current profile mode and can be retried', async t => {
+    setup(t);
+    const message = 'pieceDisplayMode must be missing-pieces or net-difference';
+    t.mock.method(globalThis, 'fetch', async () => Response.json({ message }, { status: 400 }));
+    await saveGameplay('net-difference');
+
+    assert.equal(selectPieceDisplayMode(useUserStore.getState()), 'missing-pieces');
+    assert.equal(useUserStore.getState().pendingPieceDisplayMode, null);
+    assert.equal(useUserStore.getState().pieceDisplayError, message);
+    assert.match(renderWithCurrentUser(GameplayOption), /role="alert"/);
+
+    t.mock.method(globalThis, 'fetch', async () => Response.json({ user: { id: savedUser.id, pieceDisplayMode: 'net-difference' } }));
+    await saveGameplay('net-difference');
+    assert.equal(selectPieceDisplayMode(useUserStore.getState()), 'net-difference');
+    assert.equal(useUserStore.getState().pieceDisplayError, null);
+});
+
+test('a gameplay response from an earlier account does not affect a newer save', async t => {
+    setup(t);
+    const oldRequest = deferred();
+    const newRequest = deferred();
+    const requests = [oldRequest, newRequest];
+    t.mock.method(globalThis, 'fetch', () => requests.shift().promise);
+    const oldSave = saveGameplay('net-difference');
+
+    const otherUser = { ...savedUser, id: 'other-gameplay-user' };
+    useUserStore.getState().setAuth(otherUser, 'other-token');
+    const newSave = saveGameplay('net-difference');
+    oldRequest.resolve(Response.json({ user: { id: savedUser.id, pieceDisplayMode: 'net-difference' } }));
+    await oldSave;
+    assert.equal(useUserStore.getState().user, otherUser);
+    assert.equal(useUserStore.getState().pendingPieceDisplayMode, 'net-difference');
+
+    newRequest.resolve(Response.json({ message: 'Unauthorized' }, { status: 401 }));
+    await newSave;
+    assert.equal(useUserStore.getState().pieceDisplayError, 'Unauthorized');
+    assert.equal(selectPieceDisplayMode(useUserStore.getState()), 'missing-pieces');
+});
 
 test('Save sends all three IDs with authorization and applies the returned user', async t => {
     setup(t);

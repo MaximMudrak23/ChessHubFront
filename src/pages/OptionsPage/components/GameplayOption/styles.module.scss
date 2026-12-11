@@ -1,0 +1,32 @@
+.piece_display {
+    min-width: 0;
+    margin: 0 24px;
+    border: 0;
+
+    legend {
+        padding-bottom: 4px;
+        font-size: 1.1rem;
+        font-weight: 600;
+    }
+}
+
+.option {
+    margin-top: 16px;
+
+    label { cursor: pointer; }
+
+    p {
+        padding: 2px 8px 0 34px;
+        color: rgba(#fff, 0.8);
+        font-size: 0.95rem;
+    }
+}
+
+.save_status, .save_error {
+    margin-top: 12px;
+    font-size: 0.95rem;
+}
+
+.save_error {
+    color: #F19A91;
+}

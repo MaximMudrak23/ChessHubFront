@@ -6,10 +6,11 @@ type Props = {
     group: string;
     checked: boolean;
     isActive: boolean;
+    describedBy?: string;
     onChangeHandler: (value: string) => void;
 }
 
-export default function RadioButton({radioName, value, group, checked, isActive, onChangeHandler}: Props) {
+export default function RadioButton({radioName, value, group, checked, isActive, describedBy, onChangeHandler}: Props) {
     return (
         <label className={s.radio_button_container}>
             <input
@@ -17,6 +18,7 @@ export default function RadioButton({radioName, value, group, checked, isActive,
                 name={group}
                 value={value}
                 checked={checked}
+                aria-describedby={describedBy}
                 tabIndex={isActive ? 0 : -1}
                 onChange={e => onChangeHandler(e.target.value)}
             />

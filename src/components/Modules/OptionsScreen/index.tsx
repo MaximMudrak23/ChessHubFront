@@ -1,6 +1,7 @@
 import s from './styles.module.scss'
 import OptionsContainer from '../OptionsContainer';
 import { useState } from 'react';
+import clsx from 'clsx';
 
 type OptionsType = {
     optionName: string;
@@ -12,15 +13,16 @@ type OptionsType = {
 
 type Props = {
     options: OptionsType[];
+    className?: string;
 }
 
-export default function OptionsScreen({options}: Props) {
+export default function OptionsScreen({options, className}: Props) {
     const [selectedIndex, setSelectedIndex] = useState(0);
 
     const config = options[selectedIndex];
 
     return (
-        <div className={s.content}>
+        <div className={clsx(s.content, className)}>
             <OptionsContainer
                 options={options}
                 activeIndex={selectedIndex}

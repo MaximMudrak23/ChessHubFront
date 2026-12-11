@@ -4,6 +4,7 @@ export type IconType = { title: string; iconURL: string; }
 export type BoardTheme = keyof typeof BOARDS;
 export type PieceSet = keyof typeof CHESS_PIECES;
 export type MenuBackground = keyof typeof BACKGROUNDS;
+export type PieceDisplayMode = 'missing-pieces' | 'net-difference';
 export type UserRole = 'user' | 'admin';
 export type ProfileBackground = {
     type: 'image' | 'video';
@@ -35,6 +36,7 @@ export type User = {
     boardTheme: string;
     pieceSet: string;
     menuBackground: string;
+    pieceDisplayMode?: PieceDisplayMode;
 }
 
 export type AppearanceSettings = Pick<User, 'boardTheme' | 'pieceSet' | 'menuBackground'>;

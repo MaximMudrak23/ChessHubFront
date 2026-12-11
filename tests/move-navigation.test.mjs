@@ -4,6 +4,7 @@ import { createServer } from 'vite';
 
 const server = await createServer({ server: { middlewareMode: true, watch: null, ws: false }, appType: 'custom' });
 const { parsePosition, INITIAL_POSITION, getNavigationPositions, describePositionTransition, getNavigationPly, getLastNavigationPly, getPositionAtPly } = await server.ssrLoadModule('/src/pages/GamePage/utils/moveNavigation.ts');
+const { getMissingPieces } = await server.ssrLoadModule('/src/pages/GamePage/utils/capturedPieces.ts');
 const { applyAnalysisMove } = await server.ssrLoadModule('/src/pages/GamePage/utils/analysisVariation.ts');
 const { getGameSound } = await server.ssrLoadModule('/src/pages/GamePage/hooks/useGameSounds.ts');
 const { useGameStore } = await server.ssrLoadModule('/src/store/gameStore.ts');
@@ -257,6 +258,7 @@ test('capture, en passant and promotion produce presentation metadata without ch
     const ep = transition('4k3/8/8/3pP3/8/8/8/4K3 w - d6', '4k3/8/3P4/8/8/8/8/4K3 b - -');
     assert.equal(ep.sound, 'capture');
     assert.deepEqual(ep.lastMove, { piece: 'wp', from: 'e5', to: 'd6' });
+    assert.deepEqual(getMissingPieces(ep.pieces).white[0], { kind: 'p', color: 'b', count: 8 });
     for (const piece of ['Q', 'R', 'B', 'N']) {
         const promotion = transition('8/P7/7k/8/8/8/8/4K3 w - -', `${piece}7/8/7k/8/8/8/8/4K3 b - -`);
         assert.equal(promotion.sound, 'promote');
@@ -265,6 +267,83 @@ test('capture, en passant and promotion produce presentation metadata without ch
     }
     const checked = transition('8/8/8/8/7k/8/8/4K1N1 w - -', '8/8/8/8/7k/5N2/8/4K3 b - -');
     assert.equal(checked.sound, 'move-check');
+});
+
+test('missing piece icons follow the displayed board, show both sides of an exchange and roll back on rejected moves', async t => {
+    setup(t, 0);
+    const history = [
+        e4,
+        'rnbqkbnr/ppp1pppp/8/3p4/4P3/8/PPPP1PPP/RNBQKBNR w KQkq d6',
+        'rnbqkbnr/ppp1pppp/8/3P4/8/8/PPPP1PPP/RNBQKBNR b KQkq -',
+        'rnb1kbnr/ppp1pppp/8/3q4/8/8/PPPP1PPP/RNBQKBNR w KQkq -',
+    ];
+    const moves = [{ whiteMove: 'e4', blackMove: 'd5' }, { whiteMove: 'exd5', blackMove: 'Qxd5' }];
+    load(game(0, { moves: moves.slice(0, 1), pieces: parsePosition(history[1]).pieces, positionHistory: history.slice(0, 2) }));
+    const response = deferred();
+    t.mock.method(globalThis, 'fetch', () => response.promise);
+    const submitted = submitGameMove(id, 'history-e4', 'd5');
+    const blackPawn = { kind: 'p', color: 'b', count: 1 };
+    const whitePawn = { kind: 'p', color: 'w', count: 1 };
+    const blackPawnMissing = { white: [blackPawn], black: [] };
+    const fullSet = { white: [], black: [] };
+    assert.deepEqual(getMissingPieces(useGameStore.getState().pieces), blackPawnMissing);
+    response.resolve(Response.json({ message: 'Move rejected' }, { status: 400 }));
+    await submitted;
+    assert.deepEqual(getMissingPieces(useGameStore.getState().pieces), fullSet);
+
+    const pieces = parsePosition(history.at(-1)).pieces;
+    load(game(0, { moves, pieces, positionHistory: history }));
+    const state = useGameStore.getState();
+    assert.deepEqual(getMissingPieces(state.pieces), { white: [blackPawn], black: [whitePawn] });
+    assert.deepEqual(getMissingPieces(state.pieces, 'net-difference'), fullSet);
+    assert.deepEqual(getMissingPieces(getPositionAtPly(state, 3).pieces), blackPawnMissing);
+    assert.deepEqual(getMissingPieces(getPositionAtPly(state, 3).pieces, 'net-difference'), blackPawnMissing);
+    assert.deepEqual(getMissingPieces(getPositionAtPly(state, 0).pieces), fullSet);
+
+    load(game(0, { moves, pieces: parsePosition(history[2]).pieces, positionHistory: undefined }));
+    assert.deepEqual(getMissingPieces(useGameStore.getState().pieces), blackPawnMissing);
+});
+
+test('promoted rooks, bishops and knights offset missing pieces of their own color', () => {
+    for (const kind of ['r', 'b', 'n']) {
+        for (const [whiteCount, blackCount, whiteMissing, blackMissing] of [
+            [0, 0, 2, 2], [1, 1, 1, 1], [2, 0, 0, 2], [3, 0, 0, 2], [1, 3, 1, 0], [3, 3, 0, 0],
+        ]) {
+            const whiteRank = kind.toUpperCase().repeat(whiteCount) + (8 - whiteCount);
+            const blackRank = kind.repeat(blackCount) + (8 - blackCount);
+            const { pieces } = parsePosition(`4k3/${blackRank}/8/8/8/8/${whiteRank}/4K3 w - -`);
+            const missing = getMissingPieces(pieces);
+            assert.equal(missing.white.find(group => group.kind === kind)?.count ?? 0, blackMissing);
+            assert.equal(missing.black.find(group => group.kind === kind)?.count ?? 0, whiteMissing);
+        }
+    }
+});
+
+test('a rook promotion removes one missing rook icon and adds one missing pawn', () => {
+    const position = parsePosition('4k3/P7/8/8/8/7r/7p/4K3 w - -');
+    const promoted = applyAnalysisMove(position, 'history-a7', 'a8', 'r');
+    const before = getMissingPieces(position.pieces);
+    const after = getMissingPieces(promoted.pieces);
+    assert.deepEqual(after.white, before.white);
+    assert.equal(after.black.find(group => group.kind === 'r').count, 1);
+    assert.equal(after.black.find(group => group.kind === 'p').count, 8);
+});
+
+test('two rooks against a bare king show 15 black pieces and 13 white pieces in sprite order', () => {
+    const { pieces } = parsePosition('1R2k3/K1R5/8/8/8/8/8/8 b - -');
+    assert.deepEqual(getMissingPieces(pieces), {
+        white: [
+            { kind: 'p', color: 'b', count: 8 }, { kind: 'b', color: 'b', count: 2 },
+            { kind: 'n', color: 'b', count: 2 }, { kind: 'r', color: 'b', count: 2 }, { kind: 'q', color: 'b', count: 1 },
+        ],
+        black: [
+            { kind: 'p', color: 'w', count: 8 }, { kind: 'b', color: 'w', count: 2 },
+            { kind: 'n', color: 'w', count: 2 }, { kind: 'q', color: 'w', count: 1 },
+        ],
+    });
+    assert.deepEqual(getMissingPieces(pieces, 'net-difference'), {
+        white: [{ kind: 'r', color: 'b', count: 2 }], black: [],
+    });
 });
 
 test('sounds follow displayed transitions, suppress initial loads and background updates, and play completion once', t => {

@@ -1,6 +1,7 @@
 import s from './styles.module.scss'
 import UserCard from '../../../../components/User/UserCard';
 import MoveRow from './components/MoveRow';
+import CapturedPieceList from './components/CapturedPieceList';
 import Button from '@/components/UI/Button';
 import type { Players, Side, Move } from '../../utils/types/game.types';
 import { getSortedUsers } from './utils/getSortedUsers';
@@ -9,11 +10,13 @@ import { SVG } from '@/constants/paths';
 import { useResignGame } from '../../hooks/useResignGame';
 import { useGameStore } from '@/store/gameStore';
 import type { NavigationCommand } from '../../utils/moveNavigation';
+import type { MissingPieces } from '../../utils/capturedPieces';
 
 type Props = {
     players: Players;
     perspective: Side;
     moves?: Move[];
+    missingPieces: MissingPieces;
     currentTurn: Side;
     viewedPly: number;
     canNavigate: boolean;
@@ -62,6 +65,9 @@ export default function SidePanel(props: Props) {
                         userElo={user.userElo}
                         variation={'card'}
                         isActive={user.side === props.currentTurn}
+                        details={props.missingPieces[user.side].length > 0 && (
+                            <CapturedPieceList groups={props.missingPieces[user.side]} />
+                        )}
                     />
                 ))}
             </div>

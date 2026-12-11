@@ -2,6 +2,7 @@ import s from './styles.module.scss'
 import UserAvatar from '../UserAvatar'
 import UserName from '../UserName'
 import clsx from 'clsx';
+import type { ReactNode } from 'react';
 import type { IconType } from '@/types/user.types'
 
 type Props = 
@@ -21,6 +22,7 @@ type Props =
         userIcons?: IconType[];
         userElo: number;
         isActive?: boolean;
+        details?: ReactNode;
     }
 
 export default function UserCard(props: Props) {
@@ -43,9 +45,12 @@ export default function UserCard(props: Props) {
             />
             
             {props.variation === 'card' &&
-                <div className={s.elo_folder}>
-                    <span>{props.userElo} elo</span>
-                </div>
+                <>
+                    {props.details && <div className={s.usercard_details}>{props.details}</div>}
+                    <div className={s.elo_folder}>
+                        <span>{props.userElo} elo</span>
+                    </div>
+                </>
             }
             {props.variation === 'header' &&
                 <p className={s.usercard_role}>

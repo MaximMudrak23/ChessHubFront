@@ -3,6 +3,7 @@ import SteamContentWrapper from '../../components/SteamContentWrapper'
 import OptionsScreen from '@/components/Modules/OptionsScreen';
 import { SVG } from '@/constants/paths';
 import BoardAndFiguresOption from './components/BoardAndFiguresOption';
+import GameplayOption from './components/GameplayOption';
 
 const OPTIONS_PAGE_OPTIONS = [
     {
@@ -14,8 +15,7 @@ const OPTIONS_PAGE_OPTIONS = [
     {
         optionName: 'Gameplay',
         title: 'Gameplay',
-        description: ['Settings for making your gameplay more comfortable'],
-        // Component: GeneralProfileEdit,
+        Component: GameplayOption,
     },
 ];
 
@@ -27,7 +27,7 @@ export default function OptionsPage() {
                 <h1>Options</h1>
             </div>
 
-            <OptionsScreen options={OPTIONS_PAGE_OPTIONS} />
+            <OptionsScreen options={OPTIONS_PAGE_OPTIONS} className={s.options_screen} />
         </SteamContentWrapper>
     )
 }
