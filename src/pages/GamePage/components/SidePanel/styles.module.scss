@@ -1,9 +1,11 @@
+$side-panel-radius: 10px;
+
 .side_panel {
     min-width: 0;
     width: 400px;
     height: 85vh;
     background-color: rgba($color: #000000, $alpha: 0.5);
-    border-radius: 10px;
+    border-radius: $side-panel-radius;
 
     display: flex;
     flex-direction: column;
@@ -66,13 +68,17 @@
 }
 
 .users_folder {
-    padding: 8px 0;
+    padding: 0 0 8px;
     
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
     gap: 12px;
+
+    > :first-child::before {
+        border-radius: $side-panel-radius $side-panel-radius 0 0;
+    }
 }
 
 .moves_folder {
