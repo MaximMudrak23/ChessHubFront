@@ -22,7 +22,7 @@ The project also includes player profile customization, an administration panel,
 ## How to run?
 
 Run commands from root ChessHubFront directory.
-Requires Node.js 20.x (20.19.0+) or 22.12.0+, npm, and a running ChessHub backend (`http://localhost:3000` by default).
+Requires Node.js 24 LTS, npm, and a running ChessHub backend (`http://localhost:3000` by default).
 
 ### First time setup:
 
