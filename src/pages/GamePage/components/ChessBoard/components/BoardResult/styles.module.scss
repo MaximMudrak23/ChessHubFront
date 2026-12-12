@@ -79,13 +79,13 @@
 }
 
 @keyframes highlight {
-    0%, 13% { opacity: 0; }
+    0%, 10% { opacity: 0; }
     28%, 60% { opacity: .8; }
     100% { opacity: 0; }
 }
 
 @keyframes badge {
-    0%, 13% { opacity: 0; }
+    0%, 10% { opacity: 0; }
     28%, 100% { opacity: 1; }
     0%, 60% {
         left: var(--label-left);
@@ -96,7 +96,7 @@
 }
 
 @keyframes icon {
-    0%, 13% { opacity: 0; }
+    0%, 10% { opacity: 0; }
     28%, 100% { opacity: 1; }
     0%, 68% {
         top: 50%;
@@ -106,6 +106,6 @@
 }
 
 @keyframes label {
-    0%, 13%, 72%, 100% { opacity: 0; }
+    0%, 10%, 72%, 100% { opacity: 0; }
     28%, 57% { opacity: 1; }
 }
