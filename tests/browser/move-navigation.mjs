@@ -143,6 +143,7 @@ async function key(key) {
 const ply = value => waitFor(`(__state().variation?.cursor ?? __state().selectedPly ?? __state().latestPly) === ${value}`);
 const active = () => evaluate(`document.querySelector('[aria-current="step"]')?.getAttribute('aria-label') ?? null`);
 const resultOpen = 'Boolean(document.querySelector(\'[role="dialog"][aria-label="Game result"][aria-hidden="false"]\'))';
+const boardResult = label => `document.querySelector('[data-chess-board] [role="img"][aria-label="${label}"]')`;
 const highlights = () => evaluate(`[...document.querySelectorAll('[data-square][class*="lastMove"]')].map(el=>el.dataset.square).sort()`);
 const highlightedPlayer = () => evaluate(`[...document.querySelectorAll('section[class*="userCard"]')].filter(el=>el.className.includes('_active_')).map(el=>el.textContent.includes('Black')?'black':'white')`);
 async function clickMove(piece, from, to) {
@@ -413,23 +414,101 @@ try {
     assert.equal(await evaluate('__moves.length'),2);
     console.log('PASS incomplete history fallback, valid empty game, spectator cannot drag/send');
 
+    const checkedCell = `document.querySelector('[data-square="e1"]')`;
+    await evaluate(`__server=__fixture(2,{pieces:[
+        {id:'wk',piece:'wk',square:'e1'}, {id:'bk',piece:'bk',square:'a8'}, {id:'br',piece:'br',square:'e8'}
+    ]}); __login('222222222222222222222222'); __renderGame()`);
+    await waitFor(`${checkedCell}?.getAnimations().length === 1`);
+    assert.deepEqual(await evaluate(`(() => {
+        const square = ${checkedCell};
+        const [pulse] = square.getAnimations();
+        pulse.pause();
+        return [0, .5, 1].map(progress => {
+            pulse.currentTime = pulse.effect.getTiming().duration * progress;
+            return getComputedStyle(square).boxShadow;
+        });
+    })()`), [
+        'rgba(255, 6, 6, 0.32) 0px 0px 0px 9999px inset',
+        'rgba(255, 6, 6, 0.08) 0px 0px 0px 9999px inset',
+        'rgba(255, 6, 6, 0.32) 0px 0px 0px 9999px inset',
+    ]);
+    assert.equal(await evaluate(`getComputedStyle(${shown('wk','e1')}).filter`), 'none');
+    await command('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+    assert.equal(await evaluate(`getComputedStyle(${checkedCell}).boxShadow`), 'rgba(255, 6, 6, 0.32) 0px 0px 0px 9999px inset');
+    assert.equal(await evaluate(`${checkedCell}.getAnimations().length`), 0);
+    await command('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }] });
+    await key('ArrowLeft'); await ply(1);
+    await waitFor(`${checkedCell}.getAnimations().length === 0`);
+    await key('ArrowRight'); await ply(2);
+    await waitFor(`${checkedCell}.getAnimations().length === 1`);
+    console.log('PASS check pulses only on the king square and stays static with reduced motion');
+
     await evaluate('__server=__mate(); __login(); __renderGame()');
     await waitFor('__state().latestPly===4 && document.querySelector("[data-chess-board]")');
+    const matedKing = boardResult('White: Checkmate');
+    const winningKing = boardResult('Black: Winner');
+    await waitFor(`${matedKing} && ${winningKing}`);
+    assert.equal(await evaluate(`${checkedCell}.getAnimations().length`), 0, 'checkmate only plays the result animation');
+    assert.equal(await evaluate(`${matedKing}.querySelector('img').getAttribute('src')`), '/svg/game-checkmate-icon.svg');
+    assert.equal(await evaluate(`getComputedStyle(${matedKing}.querySelector('img')).filter`), 'brightness(0) invert(1)');
+    assert.equal(await evaluate(`getComputedStyle(${winningKing}.querySelector('img')).filter`), 'brightness(0) invert(1)');
+    const [pill, circle] = await evaluate(`(() => {
+        const result = ${winningKing};
+        const label = result.querySelector('span');
+        const badge = label.parentElement;
+        const icon = result.querySelector('img');
+        const square = result.getBoundingClientRect();
+        const animations = result.getAnimations({subtree:true});
+        return [.4, 1].map(progress => {
+            for (const animation of animations) {
+                animation.pause();
+                animation.currentTime = animation.effect.getTiming().duration * progress;
+            }
+            const { x, y, width, height } = badge.getBoundingClientRect();
+            const glyph = icon.getBoundingClientRect();
+            return { x: x + width / 2, y: y + height / 2, width, height,
+                squareRight: square.right, squareTop: square.top, glyphTop: glyph.top,
+                squareCenterX: square.x + square.width / 2, squareCenterY: square.y + square.height / 2,
+                glyphX: glyph.x + glyph.width / 2, glyphY: glyph.y + glyph.height / 2,
+                textOpacity: getComputedStyle(label).opacity, color: getComputedStyle(badge).backgroundColor };
+        });
+    })()`);
+    assert.ok(pill.width > pill.height && Math.abs(circle.width - circle.height) < 1);
+    assert.ok(Math.abs(pill.x - circle.x) < 1 && Math.abs(pill.y - circle.y) < 1);
+    assert.ok(Math.abs(pill.glyphX - pill.squareCenterX) < 1 && Math.abs(pill.glyphY - pill.squareCenterY) < 1);
+    assert.ok(Math.abs(circle.glyphX - circle.x) < 1 && Math.abs(circle.glyphY - circle.y) < 1);
+    assert.ok(Math.abs(circle.x - circle.squareRight) < 1 && Math.abs(circle.y - circle.squareTop) < 1);
+    assert.ok(pill.glyphTop > pill.y + pill.height / 2);
+    assert.deepEqual([pill.textOpacity, circle.textOpacity, pill.color, circle.color], ['1', '0', 'rgb(255, 255, 255)', 'rgb(132, 185, 78)']);
     await evaluate('__sounds=[]');
     await key('ArrowDown'); await ply(0);
     await key('ArrowUp'); await ply(4);
     await key('ArrowLeft'); await ply(3);
+    await waitFor(`!${matedKing} && !${winningKing}`);
     await key('ArrowRight'); await ply(4);
+    await waitFor(`${matedKing}?.getAnimations({subtree:true}).some(animation => animation.playState === 'running')`);
     assert.deepEqual(await evaluate('__sounds'),Array(4).fill('/chess-sounds/move-check.mp3'));
     await key('ArrowUp'); await ply(4);
     assert.equal(await evaluate('__sounds.length'),4,'navigation at the boundary is silent');
     assert.equal(await evaluate(resultOpen),false);
-    console.log('PASS checkmate rewind and all arrows never replay game-end');
+    console.log('PASS checkmate animation replays only at the final position and arrows never replay game-end sound');
 
     await evaluate('__server=__fixture(2); __login(); __renderGame()');
     await waitFor('__state().gameId==="aaaaaaaaaaaaaaaaaaaaaaaa" && __state().isActive && document.querySelector("[data-chess-board]")'); await ply(2);
     await evaluate('__sounds=[]; __update(__fixture(3,{status:"finished",finishedReason:"resignation",winner:"white"}))');
+    const resignedKing = boardResult('Black: Resign');
+    await waitFor(`${resignedKing} && Number(getComputedStyle(${resignedKing}.firstElementChild).opacity) >= .75`);
+    assert.equal(await evaluate(`${resignedKing}.querySelector('img').getAttribute('src')`), '/svg/resign-icon.svg');
+    assert.equal(await evaluate(`getComputedStyle(${resignedKing}.querySelector('img')).filter`), 'brightness(0) invert(1)');
+    assert.equal(await evaluate(resultOpen),false,'the modal waits for the board animation');
     await waitFor(resultOpen);
+    await waitFor(`Number(getComputedStyle(${resignedKing}.firstElementChild).opacity) === 0`);
+    assert.ok(await evaluate(`(() => {
+        const square = ${resignedKing}.getBoundingClientRect();
+        const badge = ${resignedKing}.querySelector('span').parentElement.getBoundingClientRect();
+        return badge.width < square.width * .4 && badge.right > square.right &&
+            Math.abs(badge.top + badge.height / 2 - square.top) < 1;
+    })()`),'the flag is centered on the upper-right corner even on the first row');
     assert.deepEqual(await evaluate('__sounds'),['/chess-sounds/game-end.mp3']);
     await click('Close game result');
     await waitFor(`!${resultOpen}`);
@@ -584,6 +663,36 @@ try {
     await command('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
     assert.equal(await evaluate(`getComputedStyle(${shown('wp','e4')}).transitionDuration`),'0s');
     console.log('PASS mobile 390px layout, reduced motion, no runtime exceptions');
+
+    await command('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }] });
+    await evaluate(`__server=__fixture(2,{status:'finished',finishedReason:'checkmate',winner:'black',pieces:[
+        {id:'wk',piece:'wk',square:'h8'}, {id:'bk',piece:'bk',square:'f7'}, {id:'bq',piece:'bq',square:'g7'}
+    ]}); __renderGame()`);
+    await waitFor('__state().gameStatus === "checkmate" && document.querySelector("[data-chess-board]")');
+    await key('ArrowUp');
+    await waitFor(`${matedKing} && ${shown('wk','h8')}`);
+    const [labelFits, cornerAligned] = await evaluate(`(() => {
+        const result = ${matedKing};
+        const square = result.getBoundingClientRect();
+        const badge = result.querySelector('span').parentElement;
+        const icon = result.querySelector('img');
+        const animations = result.getAnimations({subtree:true});
+        return [.4, 1].map(progress => {
+            for (const animation of animations) {
+                animation.pause();
+                animation.currentTime = animation.effect.getTiming().duration * progress;
+            }
+            const { x, y, width, height, right } = badge.getBoundingClientRect();
+            const glyph = icon.getBoundingClientRect();
+            return progress === .4
+                ? right <= window.innerWidth + 1 && document.documentElement.scrollWidth <= window.innerWidth &&
+                    Math.abs(y + height / 2 - square.top) < 1 &&
+                    Math.abs(glyph.x + glyph.width / 2 - (square.x + square.width / 2)) < 1 &&
+                    Math.abs(glyph.y + glyph.height / 2 - (square.y + square.height / 2)) < 1
+                : Math.abs(x + width / 2 - square.right) < 1 && Math.abs(y + height / 2 - square.top) < 1;
+        });
+    })()`);
+    assert.ok(labelFits && cornerAligned, 'the h8 label fits on mobile with a centered icon and a badge at the corner');
 } finally {
     await command('Page.close');
     ws.close();

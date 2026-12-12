@@ -1,4 +1,8 @@
 .board_grid {
+    --marked-square-color: 255 6 6;
+    --marked-square-shadow: inset 0 0 0 9999px rgb(var(--marked-square-color) / 32%);
+    --check-pulse-duration: 2s;
+
     width: 100%;
     height: 100%;
 
@@ -75,8 +79,14 @@
         box-shadow: inset 0 0 0 9999px rgba($color: #FFE100, $alpha: 0.32);
     }
 
-    .marked {
-        box-shadow: inset 0 0 0 9999px rgba($color: #FF0606, $alpha: 0.32);
+    .marked, .checked {
+        box-shadow: var(--marked-square-shadow);
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+        .checked {
+            animation: check_pulse var(--check-pulse-duration) ease-in-out infinite;
+        }
     }
 
     .hovered {
@@ -97,4 +107,9 @@
             color: var(--board-dark-letters-color);
         }
     }
+}
+
+@keyframes check_pulse {
+    0%, 100% { box-shadow: var(--marked-square-shadow); }
+    50% { box-shadow: inset 0 0 0 9999px rgb(var(--marked-square-color) / 8%); }
 }

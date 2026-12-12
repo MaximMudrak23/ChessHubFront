@@ -1,6 +1,7 @@
 import s from './styles.module.scss'
 import BoardGrid from './components/BoardGrid'
 import BoardArrows from './components/BoardArrows'
+import BoardResult from './components/BoardResult'
 import ChessPieces from './components/ChessPieces'
 import GameResult from './components/GameResult'
 import PromotionPicker from './components/PromotionPicker'
@@ -9,7 +10,7 @@ import type { Side } from '../../utils/types/game.types'
 import type { PieceType, PieceCode, Square, PromotionPiece } from './utils/types/chess.types'
 import { useEffect, useRef, useState } from 'react';
 import { useGameStore } from '@/store/gameStore';
-import { useGameResult } from '../../hooks/useGameResult';
+import { isAnimatedGameResult, useGameResult } from '../../hooks/useGameResult';
 
 type Props = {
     interactionKey: string;
@@ -20,6 +21,7 @@ type Props = {
     currentUserSide: Side | null;
     currentTurn: Side;
     winnerSide: Side | null;
+    showBoardResult: boolean;
     pieces: PieceType[];
     lastMove: {
         piece: PieceCode;
@@ -55,6 +57,7 @@ function BoardPosition(props: Props) {
         setMarkedSquares,
         toggleMarkedSquare,
         isCheck,
+        gameStatus,
         clearSelection,
         pendingPromotion,
         cancelPromotion,
@@ -67,6 +70,11 @@ function BoardPosition(props: Props) {
         props.interactionKey,
         props.analysisMode,
     );
+
+    const showResultAnimation = props.showBoardResult && isAnimatedGameResult(gameStatus);
+    const checkedSquare = isCheck && !showResultAnimation
+        ? props.pieces.find(piece => piece.piece === (props.currentTurn === 'white' ? 'wk' : 'bk'))?.square
+        : undefined;
     
     function handleSquareClick(e: React.MouseEvent, square: Square) {
         e.stopPropagation();
@@ -165,6 +173,7 @@ function BoardPosition(props: Props) {
                 availableMoves={availableMoves}
                 lastMove={props.lastMove}
                 markedSquares={markedSquares}
+                checkedSquare={checkedSquare}
                 pieces={props.pieces}
                 onSquareClick={handleSquareClick}
                 hoveredSquare={hoveredSquare}
@@ -175,8 +184,6 @@ function BoardPosition(props: Props) {
                 selectedPieceID={selectedPieceID}
                 selectPiece={selectPiece}
                 onSquareClick={handleSquareClick}
-                isCheck={isCheck}
-                currentTurn={props.currentTurn}
                 movePiece={movePiece}
                 hoveredSquareRef={hoveredSquareRef}
                 currentUserSide={props.analysisMode ? props.currentTurn : props.currentUserSide}
@@ -191,6 +198,15 @@ function BoardPosition(props: Props) {
                 interactionKey={props.interactionKey}
                 onToggleSquare={toggleMarkedSquare}
             />
+            {showResultAnimation && props.winnerSide && (
+                <BoardResult
+                    key={gameStatus}
+                    reason={gameStatus}
+                    winnerSide={props.winnerSide}
+                    pieces={props.pieces}
+                    perspective={props.perspective}
+                />
+            )}
             {pendingPromotion && (
                 <PromotionPicker
                     side={pendingPromotion.side}

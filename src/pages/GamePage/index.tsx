@@ -54,6 +54,7 @@ export default function GamePage() {
                 perspective={perspective}
                 currentTurn={displayTurn}
                 winnerSide={winnerSide}
+                showBoardResult={!isActive && navigation.position === null}
                 pieces={displayedPieces}
                 animationPieces={navigation.animationPieces}
                 lastMove={navigation.position ? navigation.position.lastMove : lastMove}

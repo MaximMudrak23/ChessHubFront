@@ -1,0 +1,111 @@
+.result {
+    position: absolute;
+    inset: 0;
+    z-index: 10000;
+    pointer-events: none;
+}
+
+.king_square {
+    --result-color: #df3035;
+    --label-width: 100cqw;
+    --label-height: 34cqw;
+    --badge-size: 37cqw;
+    --label-left: 100%;
+
+    position: absolute;
+    container-type: inline-size;
+
+    &[data-outcome='winner'] { --result-color: #84b94e; }
+    &[data-outcome='checkmate'] { --label-width: 140cqw; }
+}
+
+@media (max-width: 1100px) {
+    .king_square[data-right-edge='true'] {
+        // The board is centered in the stacked layout and spans eight cells.
+        --label-left: min(100%, 100% + (100vw - 800cqw - var(--label-width)) / 2);
+    }
+}
+
+.highlight {
+    position: absolute;
+    inset: 0;
+    background-color: var(--result-color);
+    opacity: 0;
+
+    [data-top-edge='true'][data-left-edge='true'] > & { border-top-left-radius: var(--board-radius); }
+    [data-top-edge='true'][data-right-edge='true'] > & { border-top-right-radius: var(--board-radius); }
+    [data-bottom-edge='true'][data-right-edge='true'] > & { border-bottom-right-radius: var(--board-radius); }
+    [data-bottom-edge='true'][data-left-edge='true'] > & { border-bottom-left-radius: var(--board-radius); }
+}
+
+.badge, .icon {
+    position: absolute;
+    top: 0;
+    left: 100%;
+    transform: translate(-50%, -50%);
+}
+
+.badge {
+    width: var(--badge-size);
+    height: var(--badge-size);
+    overflow: hidden;
+    border-radius: 999px;
+    background-color: var(--result-color);
+}
+
+.label {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    color: var(--result-color);
+    font-size: 19cqw;
+    font-weight: 700;
+    line-height: 1.15;
+    white-space: nowrap;
+    opacity: 0;
+}
+
+.icon {
+    width: 23cqw;
+    filter: brightness(0) invert(1);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .highlight { animation: highlight var(--result-duration) ease both; }
+    .badge { animation: badge var(--result-duration) ease both; }
+    .label { animation: label var(--result-duration) ease both; }
+    .icon { animation: icon var(--result-duration) ease both; }
+}
+
+@keyframes highlight {
+    0%, 13% { opacity: 0; }
+    28%, 60% { opacity: .8; }
+    100% { opacity: 0; }
+}
+
+@keyframes badge {
+    0%, 13% { opacity: 0; }
+    28%, 100% { opacity: 1; }
+    0%, 60% {
+        left: var(--label-left);
+        width: var(--label-width);
+        height: var(--label-height);
+        background-color: #fff;
+    }
+}
+
+@keyframes icon {
+    0%, 13% { opacity: 0; }
+    28%, 100% { opacity: 1; }
+    0%, 68% {
+        top: 50%;
+        left: 50%;
+        width: 42cqw;
+    }
+}
+
+@keyframes label {
+    0%, 13%, 72%, 100% { opacity: 0; }
+    28%, 57% { opacity: 1; }
+}

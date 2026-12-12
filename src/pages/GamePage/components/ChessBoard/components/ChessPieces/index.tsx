@@ -18,8 +18,6 @@ type Props = {
     selectedPieceID: string | null;
     selectPiece: (pieceID: string, toggle?: boolean) => void;
     onSquareClick: (e: React.MouseEvent, square: Square) => void;
-    isCheck: boolean;
-    currentTurn: Side;
     movePiece: (square: Square, pieceID?: string) => boolean;
     hoveredSquareRef: React.RefObject<Square | null>;
     currentUserSide: Side | null;
@@ -171,9 +169,7 @@ export default function ChessPieces(props: Props) {
         <div className={s.chess_pieces}>
             {animatedPieces.map(({ id, piece, square, animationId }) => {
                 const { left, top } = squareToPosition(square, props.perspective);
-                const isKing = piece[1] === 'k';
                 const side = getPieceSide({ id, piece, square });
-                const isCheckedKing = props.isCheck && isKing && side === props.currentTurn;
 
                 return (
                     <img
@@ -184,7 +180,6 @@ export default function ChessPieces(props: Props) {
                         className={clsx(
                             s.piece,
                             !props.canInteract && s.readOnly,
-                            isCheckedKing && s.check,
                             noTransitionID === id && s.noTransition
                         )}
                         style={{
