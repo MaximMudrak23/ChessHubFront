@@ -24,19 +24,17 @@ export default function SearchPage() {
         const timer = setTimeout(() => {
             setDebouncedValue(value);
             setCurrentPage(1);
+            if (value.trim() === '') {
+                setCards([]);
+                setTotalPages(0);
+            }
         }, 600);
 
         return () => clearTimeout(timer);
     }, [value]);
 
     useEffect(() => {
-        if (!token) return;
-
-        if (debouncedValue.trim() === '') {
-            setCards([]);
-            setTotalPages(0);
-            return;
-        }
+        if (!token || debouncedValue.trim() === '') return;
 
         const loadUsers = async () => {
             try {
