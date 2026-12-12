@@ -6,6 +6,7 @@ import clsx from 'clsx';
 type OptionsType = {
     optionName: string;
     optionIconURL?: string;
+    optionIconPosition?: 'before' | 'after';
     title?: string;
     description?: string[];
     Component?: React.ElementType;

@@ -4,6 +4,7 @@ import clsx from 'clsx'
 type Props = {
     name: string;
     imgURL?: string;
+    iconPosition?: 'before' | 'after';
     
     isActive?: boolean;
     isDisabled?: boolean;
@@ -17,6 +18,7 @@ type Props = {
 export default function Option({
     name,
     imgURL,
+    iconPosition,
     isActive,
     isGlow,
     isDisabled,
@@ -34,7 +36,7 @@ export default function Option({
             disabled={isDisabled}
             onClick={onClick}
         >
-            {imgURL && <img src={imgURL} alt={name} draggable={false} />}
+            {imgURL && <img src={imgURL} alt={name} draggable={false} className={clsx(iconPosition === 'after' && s.icon_after)} />}
             <span>{name}</span>
         </button>
     )

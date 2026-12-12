@@ -4,6 +4,7 @@ import Option from '../../UI/Option';
 type OptionItem = {
     optionName: string;
     optionIconURL?: string;
+    optionIconPosition?: 'before' | 'after';
 }
 
 type Props = {
@@ -25,6 +26,7 @@ export default function OptionsContainer(props: Props) {
                         key={option.optionName}
                         name={option.optionName}
                         imgURL={option.optionIconURL}
+                        iconPosition={option.optionIconPosition}
                         isActive={props.activeIndex === index}
                         isGlow
                         fontSize={'high'}
