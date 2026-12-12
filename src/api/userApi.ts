@@ -1,4 +1,4 @@
-import type { AppearanceSettings, AuthResponse, PieceDisplayMode, ProfileBackground, ProfileSong, User } from '@/types/user.types';
+import type { AppearanceSettings, AuthResponse, GameplaySettings, ProfileBackground, ProfileSong, User } from '@/types/user.types';
 import { API_URL } from './config';
 
 export async function updateAppearance(token: string, data: AppearanceSettings): Promise<Omit<AuthResponse, 'token'>> {
@@ -19,14 +19,14 @@ export async function updateAppearance(token: string, data: AppearanceSettings):
     return res.json();
 }
 
-export async function updateGameplay(token: string, pieceDisplayMode: PieceDisplayMode): Promise<Omit<AuthResponse, 'token'>> {
+export async function updateGameplay(token: string, data: Partial<GameplaySettings>): Promise<Omit<AuthResponse, 'token'>> {
     const res = await fetch(`${API_URL}/users/gameplay`, {
         method: 'PATCH',
         headers: {
             'Content-Type': 'application/json',
             Authorization: `Bearer ${token}`,
         },
-        body: JSON.stringify({ pieceDisplayMode }),
+        body: JSON.stringify(data),
     });
 
     if (!res.ok) {

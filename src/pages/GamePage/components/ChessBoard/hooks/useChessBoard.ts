@@ -28,11 +28,11 @@ export default function useChessBoard(
     lastMove: { piece: PieceCode; from: Square; to: Square; } | null,
     interactionKey: string,
     analysisMode: boolean,
+    onLiveMove?: () => void,
 ) {
     const [selectedPieceID, setSelectedPieceID] = useState<string | null>(null);
     const [pendingPromotion, setPendingPromotion] =
     useState<PendingPromotion | null>(null);
-    const [markedSquares, setMarkedSquares] = useState<Square[]>([]);
     const gameId = useGameStore(s => s.gameId);
     const gameStatus = useGameStore(s => s.gameStatus);
     const viewRevision = useGameStore(s => s.viewRevision);
@@ -51,9 +51,9 @@ export default function useChessBoard(
         return () => { activeRef.current = null; };
     }, [interaction]);
 
-    function clearSelection() {
+    const clearSelection = useCallback(() => {
         setSelectedPieceID(null);
-    }
+    }, []);
 
     function canInteractNow() {
         const state = useGameStore.getState();
@@ -139,8 +139,9 @@ export default function useChessBoard(
 
         setSelectedPieceID(null);
         if (analysisMode) return useGameStore.getState().moveInVariation(pieceID, targetSquare, promotion);
-        void submitGameMove(gameId, pieceID, targetSquare, promotion);
 
+        void submitGameMove(gameId, pieceID, targetSquare, promotion);
+        onLiveMove?.();
         return true;
     }
 
@@ -163,10 +164,6 @@ export default function useChessBoard(
         }
     }
 
-    const toggleMarkedSquare = useCallback((square: Square) => {
-        setMarkedSquares(cur => cur.includes(square) ? cur.filter(s => s !== square) : [...cur, square]);
-    }, []);
-
     const selectedPiece = selectedPieceID ? getPieceById(pieces, selectedPieceID) : null;
 
     const analysisBoard = analysisMode ? getAnalysisBoard() : null;
@@ -183,9 +180,6 @@ export default function useChessBoard(
         selectPiece,
         movePiece,
         availableMoves,
-        markedSquares,
-        setMarkedSquares,
-        toggleMarkedSquare,
         isCheck,
         gameStatus,
         clearSelection,

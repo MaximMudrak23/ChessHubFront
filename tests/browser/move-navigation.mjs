@@ -33,6 +33,8 @@ import ReactDOM from '${domPath}';
 import { MemoryRouter, Routes, Route, useNavigate } from '/node_modules/.vite/deps/react-router-dom.js${dependencyQuery}';
 import '/src/index.css';
 import GamePage from '/src/pages/GamePage/index.tsx';
+import OptionsPage from '/src/pages/OptionsPage/index.tsx';
+import { me } from '/src/api/authApi.ts';
 import { useUserStore } from '/src/store/userStore.ts';
 import { useGameStore } from '${gameStorePath}';
 import { socket } from '${socketPath}';
@@ -40,6 +42,11 @@ import { INITIAL_POSITION, parsePosition } from '/src/pages/GamePage/utils/moveN
 const e = React.createElement;
 const id = 'aaaaaaaaaaaaaaaaaaaaaaaa';
 const ownId = '111111111111111111111111';
+const profileKey = userId => 'mock-api-profile:' + userId;
+const getProfile = userId => ({
+    id: userId, name: 'White', elo: 1200, annotationClearMode: 'outside-click',
+    ...JSON.parse(sessionStorage.getItem(profileKey(userId)) ?? '{}'),
+});
 window.__initial = INITIAL_POSITION;
 window.__fens = [
 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3',
@@ -71,7 +78,7 @@ positionHistory:history, pieces:parsePosition(history[3]).pieces,
 lastMove:{piece:'bq',from:'d8',to:'h4'}, moveMeta:{isCheck:true,isCheckmate:true}
 });
 };
-window.__requests = []; window.__packets = []; window.__moves = [];
+window.__requests = []; window.__packets = []; window.__moves = []; window.__gameplayRequests = [];
 window.__sounds = [];
 window.Audio = class {
     constructor(src) { this.src = src; }
@@ -84,6 +91,14 @@ socket.emit = (event,...args) => { window.__packets.push([event,...args]); retur
 const originalFetch = window.fetch.bind(window);
 window.fetch = (url, options) => {
 const path = new URL(String(url), location.href).pathname;
+if (path === '/auth/me') return Promise.resolve(Response.json({ user: getProfile(ownId) }));
+if (path === '/users/gameplay' && options.method === 'PATCH') {
+    const data = JSON.parse(options.body);
+    window.__gameplayRequests.push(data);
+    const user = { ...getProfile(useUserStore.getState().user.id), ...data };
+    sessionStorage.setItem(profileKey(user.id), JSON.stringify(user));
+    return Promise.resolve(Response.json({ user }));
+}
 if (path.startsWith('/game/by-id/')) {
 window.__requests.push(path); return Promise.resolve(Response.json({ game: window.__server }));
 }
@@ -92,13 +107,14 @@ return originalFetch(url, options);
 };
 window.__update = game => { window.__server = game; socket.emitEvent(['game:update',game]); };
 window.__reconnect = () => { socket.connected=false; socket.emitEvent(['disconnect','transport close']); socket.connected=true; socket.emitEvent(['connect']); };
-window.__login = (userId = ownId) => useUserStore.getState().setAuth({id:userId,name:'White',elo:1200},'test-jwt');
+window.__login = (userId = ownId) => useUserStore.getState().setAuth(getProfile(userId),'test-jwt');
 window.__state = () => useGameStore.getState();
-window.__login();
+const { user } = await me('test-jwt');
+useUserStore.getState().setAuth(user, 'test-jwt');
 function RouterControl() { window.__navigate = useNavigate(); return null; }
 const root = ReactDOM.createRoot(document.getElementById('root'));
 let visit = 0;
-window.__renderGame = (gameId = id) => root.render(e(React.StrictMode,null,e(MemoryRouter,{key:++visit,initialEntries:['/game/'+gameId]}, e(RouterControl),e(Routes,null,e(Route,{path:'/game/:id',element:e(GamePage)})))));
+window.__renderGame = (gameId = id) => root.render(e(React.StrictMode,null,e(MemoryRouter,{key:++visit,initialEntries:['/game/'+gameId]}, e(RouterControl),e(Routes,null,e(Route,{path:'/game/:id',element:e(GamePage)}),e(Route,{path:'/options',element:e(OptionsPage)})))));
 window.__renderGame();
 window.__ready = true;
 `;
@@ -275,6 +291,252 @@ async function verifyBoardArrows(flipped = false) {
     assert.equal(await evaluate('JSON.stringify({pieces:__state().pieces,moves:__moves})'),before,'annotations never move pieces or submit moves');
     console.log(`PASS translucent yellow arrows, reliable gestures, persistence, outside clear and ${flipped ? 'black' : 'white'} perspective`);
 }
+
+async function openGameplay() {
+    await evaluate('__navigate("/options")');
+    await waitFor(`[...document.querySelectorAll('button')].some(button => button.textContent === 'Gameplay')`);
+    await evaluate(`[...document.querySelectorAll('button')].find(button => button.textContent === 'Gameplay').click()`);
+    await waitFor(`document.querySelectorAll('input[name="annotation-clear-mode"]').length === 2`);
+}
+
+async function verifyAnnotationStyle() {
+    const option = value => `document.querySelector('input[name="annotation-style"][value="${value}"]')`;
+    const overlay = `document.querySelector('[data-chess-board] > svg')`;
+    const circle = `${overlay}.querySelector('circle')`;
+    const line = `${overlay}.querySelector('line')`;
+
+    await openGameplay();
+    assert.deepEqual(await evaluate(`Array.from(${option('chess-com')}.closest('fieldset').parentElement.querySelectorAll('fieldset > legend'), legend => legend.textContent)`),
+        ['Captured Pieces', 'Clear Board Annotations', 'Square Hover Outline', 'Board Annotation Style']);
+    assert.equal(await evaluate(`${option('chess-com')}.checked`), true);
+    await evaluate(`${option('lichess')}.click()`);
+    await waitFor(`${option('lichess')}.checked && !${option('lichess')}.matches(':disabled')`);
+    assert.deepEqual(await evaluate('__gameplayRequests'), [{ annotationStyle: 'lichess' }]);
+    assert.equal(await evaluate(`localStorage.getItem('chesshub:board-annotations')`), null);
+
+    await evaluate('__login("222222222222222222222222")');
+    await waitFor(`${option('chess-com')}.checked`);
+    await evaluate('__login()');
+    await waitFor(`${option('lichess')}.checked`);
+
+    await evaluate(`localStorage.setItem('chesshub:board-annotations', JSON.stringify({ state: { annotationStyle: 'chess-com' }, version: 0 }))`);
+    const initialDocument = await evaluate('performance.timeOrigin');
+    await command('Page.reload');
+    await waitFor(`performance.timeOrigin !== ${initialDocument} && window.__ready && ${overlay}`);
+    await ply(2);
+    assert.equal(await evaluate(`getComputedStyle(${overlay}).color`), 'rgb(21, 120, 27)');
+    assert.equal(await evaluate(`getComputedStyle(${overlay}).opacity`), '0.6');
+
+    const mark = await arrowStart('b3', 'b3');
+    await waitFor(circle);
+    assert.equal(await evaluate(`${circle}.getAttribute('stroke-width')`), '4.6875');
+    await arrowEnd(mark);
+    assert.deepEqual(await evaluate(`['cx', 'cy', 'r', 'stroke-width'].map(attr => ${circle}.getAttribute(attr))`),
+        ['150', '550', '46.875', '6.25']);
+    assert.equal(await evaluate(`document.querySelector('[data-square="b3"]').className.includes('marked')`), false);
+
+    const arrow = await arrowStart('d5', 'e6');
+    await waitFor(line);
+    assert.equal(await evaluate(`${line}.getAttribute('stroke-width')`), '13.28125');
+    await arrowEnd(arrow);
+    assert.deepEqual(await evaluate(`['transform', 'stroke-width', 'stroke-linecap'].map(attr => ${line}.getAttribute(attr))`),
+        ['translate(350 350) rotate(-45)', '15.625', 'round']);
+    assert.equal(await evaluate(`${line}.getAttribute('marker-end') === 'url(#' + ${overlay}.querySelector('marker').id + ')'`), true);
+
+    await arrowEnd(await arrowStart('b3', 'b3'));
+    await waitFor(`!${circle} && ${line}`);
+    await key('Escape');
+    await waitFor(`!${line}`);
+
+    await openGameplay();
+    assert.equal(await evaluate(`${option('lichess')}.checked`), true);
+    await evaluate(`${option('chess-com')}.click()`);
+    await waitFor(`${option('chess-com')}.checked && !${option('chess-com')}.matches(':disabled')`);
+    assert.deepEqual(await evaluate('__gameplayRequests'), [{ annotationStyle: 'chess-com' }]);
+    await evaluate('__renderGame()');
+    await waitFor(overlay);
+    assert.equal(await evaluate(`getComputedStyle(${overlay}).fill`), 'rgb(255, 204, 0)');
+    console.log('PASS annotation style order, account save and reload, Lichess geometry and right-click gestures');
+}
+
+async function verifySquareHoverModes() {
+    const option = value => `document.querySelector('input[name="square-hover-mode"][value="${value}"]')`;
+    const outlines = `[...document.querySelectorAll('[data-chess-board] [data-square][class*="hovered"]')].map(cell => cell.dataset.square)`;
+    const chooseMode = async value => {
+        await openGameplay();
+        await evaluate(`${option(value)}.click()`);
+        await waitFor(`${option(value)}.checked && !${option(value)}.matches(':disabled')`);
+        assert.deepEqual(await evaluate('__gameplayRequests.at(-1)'), { squareHoverMode: value });
+    };
+    const hover = async (square, buttons = 0) => {
+        const point = await evaluate(`(() => {
+            const rect = document.querySelector('[data-square="${square}"]').getBoundingClientRect();
+            return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
+        })()`);
+        await command('Input.dispatchMouseEvent', { type: 'mouseMoved', buttons, ...point });
+        return point;
+    };
+
+    await openGameplay();
+    assert.equal(await evaluate(`${option('always')}.checked`), true);
+    await evaluate('__renderGame()');
+    await waitFor(shown('wn', 'g1'));
+    await hover('d4');
+    await waitFor(`${outlines}[0] === 'd4'`);
+
+    await chooseMode('while-dragging');
+    const initialDocument = await evaluate('performance.timeOrigin');
+    await command('Page.reload');
+    await waitFor(`performance.timeOrigin !== ${initialDocument} && window.__ready && ${shown('wn', 'g1')}`);
+    await openGameplay();
+    assert.equal(await evaluate(`${option('while-dragging')}.checked`), true);
+    await evaluate('__renderGame()');
+    await waitFor(shown('wn', 'g1'));
+
+    await hover('d4');
+    assert.deepEqual(await evaluate(outlines), []);
+    const drag = await dragStart();
+    await waitFor(`${outlines}[0] === 'f3'`);
+    assert.deepEqual(await evaluate(outlines), ['f3']);
+    const target = await hover('f4', 1);
+    await waitFor(`${outlines}[0] === 'f4'`);
+    await dragEnd({ ...drag, tx: target.x, ty: target.y });
+    assert.deepEqual(await evaluate(outlines), []);
+    assert.equal(await evaluate('__moves.length'), 0);
+
+    const canceled = await dragStart();
+    await waitFor(`${outlines}[0] === 'f3'`);
+    await evaluate(`window.dispatchEvent(new Event('blur'))`);
+    await waitFor(`${outlines}.length === 0`);
+    await dragEnd(canceled);
+    assert.equal(await evaluate('__moves.length'), 0);
+
+    await chooseMode('off');
+    await evaluate('__renderGame()');
+    await waitFor(shown('wn', 'g1'));
+    await hover('d4');
+    assert.deepEqual(await evaluate(outlines), []);
+    const hidden = await dragStart();
+    await waitFor(`${shown('wn', 'g1')}.style.transform`);
+    assert.deepEqual(await evaluate(outlines), []);
+    await dragEnd(hidden);
+    await waitFor('__moves.length === 1');
+    assert.equal(await evaluate('__moves[0].body.targetSquare'), 'f3');
+    await evaluate('__moves[0].resolve({ game: __fixture(3), gameStatus: "playing" })');
+    await ply(3);
+    await chooseMode('always');
+    console.log('PASS square outline modes, account save and reload, drag cancellation and legal moves with the outline off');
+}
+
+async function verifyAnnotationClearModes() {
+    const markedCount = `document.querySelectorAll('[data-square][class*="marked"]').length`;
+    const addAnnotations = async () => {
+        await arrowEnd(await arrowStart('a3','a3'));
+        await arrowEnd(await arrowStart());
+        assert.equal(await arrowCount(),1);
+        assert.equal(await evaluate(markedCount),1);
+    };
+    const expectCleared = async () => {
+        await waitFor(`document.querySelectorAll('[data-chess-board] svg path').length === 0 && ${markedCount} === 0`);
+    };
+    const options = `document.querySelectorAll('input[name="annotation-clear-mode"]')`;
+    await evaluate('__gameplayRequests.length = 0; __login(); __server=__fixture(1); __renderGame()');
+    await waitFor('__state().latestPly===1 && document.querySelector("[data-chess-board]")');
+    await addAnnotations();
+    await evaluate('__update(__fixture(2))');
+    await ply(2);
+    assert.equal(await arrowCount(),1,'outside-only mode preserves arrows through an opponent move');
+    assert.equal(await evaluate(markedCount),1);
+
+    await openGameplay();
+    assert.equal(await evaluate(`${options}[0].checked`),true);
+    await evaluate(`${options}[1].click()`);
+    await waitFor(`${options}[1].checked && !${options}[1].matches(':disabled')`);
+    assert.deepEqual(await evaluate('__gameplayRequests'), [{ annotationClearMode: 'clicks-and-moves' }]);
+    await evaluate('__login("222222222222222222222222")');
+    await waitFor(`${options}[0].checked`);
+    await evaluate('__login()');
+    await waitFor(`${options}[1].checked`);
+
+    const initialDocument = await evaluate('performance.timeOrigin');
+    await command('Page.reload');
+    await waitFor(`performance.timeOrigin !== ${initialDocument} && window.__ready && document.querySelector("[data-chess-board]")`);
+    await openGameplay();
+    assert.equal(await evaluate(`${options}[1].checked`),true,'the chosen mode comes from /auth/me after reload');
+    await evaluate('__renderGame()');
+    await waitFor('document.querySelector("[data-chess-board]")');
+    await ply(2);
+
+    await addAnnotations();
+    await key('ArrowRight');
+    await ply(2);
+    assert.equal(await arrowCount(),1,'a navigation key at the end of history preserves annotations');
+    assert.equal(await evaluate(markedCount),1);
+    const navigationDraft = await arrowStart('c3','d5');
+    await key('ArrowLeft');
+    await ply(1);
+    await arrowEnd(navigationDraft);
+    assert.equal(await arrowCount(),0,'rewinding clears saved arrows and the arrow in progress');
+    assert.equal(await evaluate(markedCount),0,'rewinding also clears square highlights');
+    await addAnnotations();
+    await key('ArrowRight');
+    await ply(2);
+    await expectCleared();
+    await addAnnotations();
+    await click('Previous half-move');
+    await ply(1);
+    await expectCleared();
+    await addAnnotations();
+    await click('1. Black: e5');
+    await ply(2);
+    await expectCleared();
+
+    await addAnnotations();
+    await evaluate(`document.querySelector('[data-square="b3"]').click()`);
+    await expectCleared();
+    await addAnnotations();
+    await evaluate(`${shown('wn','g1')}.click()`);
+    await expectCleared();
+    assert.ok(await evaluate(`Boolean(document.querySelector('[data-square="f3"] [class*="available"]'))`));
+    await addAnnotations();
+    await evaluate(`(() => {
+        const button = document.createElement('button');
+        button.addEventListener('click', e => e.stopPropagation());
+        document.body.append(button);
+        button.click();
+        button.remove();
+    })()`);
+    await expectCleared();
+
+    await addAnnotations();
+    const drag = await dragStart();
+    await dragEnd(drag);
+    await waitFor('__moves.length===1 && __state().isMovePending');
+    await expectCleared();
+    await addAnnotations();
+    await evaluate(`__moves[0].resolve({
+        game: __fixture(3, {lastMove:{piece:'wn',from:'g1',to:'f3'}}),
+        gameStatus:'playing',
+    })`);
+    await waitFor('__state().latestPly===3 && !__state().isMovePending');
+    assert.equal(await arrowCount(),1,'confirming the local move preserves newly drawn annotations');
+    assert.equal(await evaluate(markedCount),1);
+    await key('Escape');
+
+    await evaluate('__update(__fixture(1))');
+    await ply(1);
+    await addAnnotations();
+    await evaluate('__update(__fixture(1))');
+    assert.equal(await arrowCount(),1,'a repeated snapshot preserves arrows');
+    assert.equal(await evaluate(markedCount),1);
+    const draft = await arrowStart('c3','d5');
+    await evaluate('__update(__fixture(2))');
+    await ply(2);
+    await arrowEnd(draft);
+    await expectCleared();
+    console.log('PASS annotation clear modes, account and reload persistence, move navigation, board clicks, drag moves and opponent moves');
+}
+
 try {
     await command('Page.enable');
     await command('Runtime.enable');
@@ -693,6 +955,12 @@ try {
         });
     })()`);
     assert.ok(labelFits && cornerAligned, 'the h8 label fits on mobile with a centered icon and a badge at the corner');
+
+    await command('Emulation.setDeviceMetricsOverride', { width: 1440, height: 1000, deviceScaleFactor: 1, mobile: false });
+    await verifyAnnotationStyle();
+    await verifySquareHoverModes();
+    await verifyAnnotationClearModes();
+    assert.deepEqual(errors,[]);
 } finally {
     await command('Page.close');
     ws.close();

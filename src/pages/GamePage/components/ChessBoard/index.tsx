@@ -8,8 +8,10 @@ import PromotionPicker from './components/PromotionPicker'
 import useChessBoard from './hooks/useChessBoard'
 import type { Side } from '../../utils/types/game.types'
 import type { PieceType, PieceCode, Square, PromotionPiece } from './utils/types/chess.types'
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useGameStore } from '@/store/gameStore';
+import { selectAnnotationClearMode, selectAnnotationStyle, selectSquareHoverMode } from '@/store/gameplayPreferencesStore';
+import { useUserStore } from '@/store/userStore';
 import { isAnimatedGameResult, useGameResult } from '../../hooks/useGameResult';
 
 type Props = {
@@ -48,14 +50,27 @@ export default function ChessBoard(props: Props) {
 }
 
 function BoardPosition(props: Props) {
+    const boardRef = useRef<HTMLDivElement | null>(null);
+    const clearOnClickOrMove = useUserStore(selectAnnotationClearMode) === 'clicks-and-moves';
+    const annotationStyle = useUserStore(selectAnnotationStyle);
+    const squareHoverMode = useUserStore(selectSquareHoverMode);
+    const [annotationsRevision, setAnnotationsRevision] = useState(0);
+    const [markedSquares, setMarkedSquares] = useState<Square[]>([]);
+    const clearAnnotations = useCallback(() => {
+        setMarkedSquares([]);
+        setAnnotationsRevision(revision => revision + 1);
+    }, []);
+    const toggleMarkedSquare = useCallback((square: Square) => {
+        setMarkedSquares(current => current.includes(square)
+            ? current.filter(marked => marked !== square)
+            : [...current, square]);
+    }, []);
+
     const {
         selectedPieceID,
         selectPiece,
         movePiece,
         availableMoves,
-        markedSquares,
-        setMarkedSquares,
-        toggleMarkedSquare,
         isCheck,
         gameStatus,
         clearSelection,
@@ -69,6 +84,7 @@ function BoardPosition(props: Props) {
         props.lastMove,
         props.interactionKey,
         props.analysisMode,
+        clearOnClickOrMove ? clearAnnotations : undefined,
     );
 
     const showResultAnimation = props.showBoardResult && isAnimatedGameResult(gameStatus);
@@ -87,37 +103,61 @@ function BoardPosition(props: Props) {
         if (!moved) { clearSelection(); }
     }
     
-    const boardRef = useRef<HTMLDivElement | null>(null);
-    const [annotationsRevision, setAnnotationsRevision] = useState(0);
     useEffect(() => {
-        function clearAnnotations() {
+        function clearAnnotationsAndSelection() {
             clearSelection();
-            setMarkedSquares([]);
-            setAnnotationsRevision(revision => revision + 1);
+            clearAnnotations();
         }
 
         function handleDocumentClick(e: MouseEvent) {
-            if (!boardRef.current) return;
+            const board = boardRef.current;
+            if (!board || e.button !== 0 || !(e.target instanceof Node)) return;
 
-            if (!boardRef.current.contains(e.target as Node)) {
+            if (!board.contains(e.target)) {
+                clearAnnotationsAndSelection();
+            } else if (clearOnClickOrMove && !e.ctrlKey && !e.metaKey) {
                 clearAnnotations();
             }
         }
 
         function handleKeyDown(e: KeyboardEvent) {
-            if (e.key === 'Escape') clearAnnotations();
+            if (e.key === 'Escape') clearAnnotationsAndSelection();
         }
 
-        document.addEventListener('click', handleDocumentClick);
+        document.addEventListener('click', handleDocumentClick, clearOnClickOrMove);
         document.addEventListener('keydown', handleKeyDown);
         return () => {
-            document.removeEventListener('click', handleDocumentClick);
+            document.removeEventListener('click', handleDocumentClick, clearOnClickOrMove);
             document.removeEventListener('keydown', handleKeyDown);
         };
-    }, [clearSelection, setMarkedSquares]);
+    }, [clearAnnotations, clearOnClickOrMove, clearSelection]);
+
+    useEffect(() => {
+        if (!clearOnClickOrMove) return;
+
+        return useGameStore.subscribe((game, previous) => {
+            if (game.gameId !== previous.gameId) return;
+
+            if (game.viewRevision !== previous.viewRevision) {
+                clearAnnotations();
+                return;
+            }
+
+            if (game.latestPly <= previous.latestPly) return;
+
+            const move = game.lastMove;
+            const confirmedPreview = previous.isMovePending &&
+                game.latestPly === previous.latestPly + 1 && game.currentTurn === previous.currentTurn &&
+                move && previous.lastMove?.piece === move.piece &&
+                previous.lastMove.from === move.from && previous.lastMove.to === move.to;
+            if (!confirmedPreview) clearAnnotations();
+        });
+    }, [clearAnnotations, clearOnClickOrMove]);
 
     const [hoveredSquare, setHoveredSquare] = useState<Square | null>(null);
     const hoveredSquareRef = useRef<Square | null>(null);
+    const [isDraggingPiece, setIsDraggingPiece] = useState(false);
+    const showHoverOutline = squareHoverMode === 'always' || (squareHoverMode === 'while-dragging' && isDraggingPiece);
     
     function handleBoardMouseMove(e: React.MouseEvent) {
         if (!boardRef.current) return;
@@ -172,11 +212,11 @@ function BoardPosition(props: Props) {
                 selectedPieceID={selectedPieceID}
                 availableMoves={availableMoves}
                 lastMove={props.lastMove}
-                markedSquares={markedSquares}
+                markedSquares={annotationStyle === 'chess-com' ? markedSquares : []}
                 checkedSquare={checkedSquare}
                 pieces={props.pieces}
                 onSquareClick={handleSquareClick}
-                hoveredSquare={hoveredSquare}
+                hoveredSquare={showHoverOutline ? hoveredSquare : null}
             />
             <ChessPieces
                 pieces={props.pieces}
@@ -186,6 +226,7 @@ function BoardPosition(props: Props) {
                 onSquareClick={handleSquareClick}
                 movePiece={movePiece}
                 hoveredSquareRef={hoveredSquareRef}
+                onDragChange={setIsDraggingPiece}
                 currentUserSide={props.analysisMode ? props.currentTurn : props.currentUserSide}
                 canInteract={props.canInteract}
                 animationPieces={props.animationPieces}
@@ -196,6 +237,8 @@ function BoardPosition(props: Props) {
                 boardRef={boardRef}
                 perspective={props.perspective}
                 interactionKey={props.interactionKey}
+                annotationStyle={annotationStyle}
+                markedSquares={markedSquares}
                 onToggleSquare={toggleMarkedSquare}
             />
             {showResultAnimation && props.winnerSide && (

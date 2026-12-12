@@ -1,16 +1,15 @@
 import { create } from "zustand";
-import type { PieceDisplayMode, User } from "@/types/user.types";
+import type { User } from "@/types/user.types";
 import type { BACKGROUNDS } from '@/constants/paths';
 import { getPieceDisplayMode } from '@/utils/pieceDisplayPreference';
+import type { GameplayPreferencesState } from './gameplayPreferencesStore';
 
-type UserStore = {
+type UserStore = GameplayPreferencesState & {
     user: User | null;
     token: string | null;
     isAuth: boolean;
     isLoading: boolean;
     backgroundOverride: keyof typeof BACKGROUNDS | null;
-    pendingPieceDisplayMode: PieceDisplayMode | null;
-    pieceDisplayError: string | null;
 
     setAuth: (user: User, token: string) => void;
     setUser: (user: User) => void;
@@ -25,8 +24,8 @@ export const useUserStore = create<UserStore>(set => ({
     isAuth: false,
     isLoading: true,
     backgroundOverride: null,
-    pendingPieceDisplayMode: null,
-    pieceDisplayError: null,
+    pendingGameplay: {},
+    gameplayErrors: {},
 
     setAuth: (user, token) => set(state => ({
         user,
@@ -34,19 +33,24 @@ export const useUserStore = create<UserStore>(set => ({
         isAuth: true,
         backgroundOverride: null,
         ...(state.user?.id !== user.id || state.token !== token ? {
-            pendingPieceDisplayMode: null,
-            pieceDisplayError: null,
+            pendingGameplay: {},
+            gameplayErrors: {},
         } : {}),
     })),
 
     setUser: (user) => set(state => {
         if (!state.user || state.user.id !== user.id) return state;
 
-        const { role, pieceDisplayMode } = state.user;
+        const { role, pieceDisplayMode, annotationClearMode, annotationStyle, squareHoverMode } = state.user;
         // A response from a different profile update may predate a gameplay save.
-        if (user.role === role && user.pieceDisplayMode === pieceDisplayMode) return { user };
-        const nextUser: User = { ...user, role, pieceDisplayMode };
+        if (user.role === role && user.pieceDisplayMode === pieceDisplayMode &&
+            user.annotationClearMode === annotationClearMode && user.annotationStyle === annotationStyle &&
+            user.squareHoverMode === squareHoverMode) return { user };
+        const nextUser: User = { ...user, role, pieceDisplayMode, annotationClearMode, annotationStyle, squareHoverMode };
         if (pieceDisplayMode === undefined) delete nextUser.pieceDisplayMode;
+        if (annotationClearMode === undefined) delete nextUser.annotationClearMode;
+        if (annotationStyle === undefined) delete nextUser.annotationStyle;
+        if (squareHoverMode === undefined) delete nextUser.squareHoverMode;
         return { user: nextUser };
     }),
     setBackgroundOverride: backgroundOverride => set({backgroundOverride}),
@@ -61,10 +65,10 @@ export const useUserStore = create<UserStore>(set => ({
         isAuth: false,
         isLoading: false,
         backgroundOverride: null,
-        pendingPieceDisplayMode: null,
-        pieceDisplayError: null,
+        pendingGameplay: {},
+        gameplayErrors: {},
     }),
 }));
 
 export const selectPieceDisplayMode = (state: UserStore) =>
-    state.pendingPieceDisplayMode ?? getPieceDisplayMode(state.user?.pieceDisplayMode);
+    state.pendingGameplay.pieceDisplayMode ?? getPieceDisplayMode(state.user?.pieceDisplayMode);

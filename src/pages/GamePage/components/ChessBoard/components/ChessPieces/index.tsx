@@ -20,6 +20,7 @@ type Props = {
     onSquareClick: (e: React.MouseEvent, square: Square) => void;
     movePiece: (square: Square, pieceID?: string) => boolean;
     hoveredSquareRef: React.RefObject<Square | null>;
+    onDragChange: (isDragging: boolean) => void;
     currentUserSide: Side | null;
 }
 
@@ -109,8 +110,9 @@ export default function ChessPieces(props: Props) {
             const mouseDx = ev.clientX - startMouse.x;
             const mouseDy = ev.clientY - startMouse.y;
 
-            if (Math.abs(mouseDx) > 3 || Math.abs(mouseDy) > 3) {
+            if (!isDragging && (Math.abs(mouseDx) > 3 || Math.abs(mouseDy) > 3)) {
                 isDragging = true;
+                props.onDragChange(true);
             }
 
             const rawDx = mouseDx + centerOffsetX;
@@ -132,12 +134,14 @@ export default function ChessPieces(props: Props) {
         function cancelDrag() {
             document.removeEventListener('mousemove', move);
             document.removeEventListener('mouseup', up);
+            window.removeEventListener('blur', cancelDrag);
 
             img.style.transform = start.transform;
             img.style.transition = start.transition;
             img.style.zIndex = start.zIndex;
             document.body.style.cursor = '';
             cancelDragRef.current = null;
+            if (isDragging) props.onDragChange(false);
         }
 
         function up() {
@@ -162,6 +166,7 @@ export default function ChessPieces(props: Props) {
 
         document.addEventListener('mousemove', move);
         document.addEventListener('mouseup', up);
+        window.addEventListener('blur', cancelDrag);
         cancelDragRef.current = cancelDrag;
     }
 
