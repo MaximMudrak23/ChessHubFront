@@ -7,7 +7,6 @@ import { useState, useEffect } from 'react';
 import { cancelSearch, getSearchStatus, getActiveGame } from '@/api/gameApi';
 import { useMatchmakingStore } from '@/store/matchmakingStore';
 import { getSocketSessionVersion } from '@/socket/socket';
-import VideoPlayer from './components/VideoPlayer';
 import GameHistory from './components/GameHistory';
 import { useGameHistory } from './hooks/useGameHistory';
 
@@ -105,11 +104,6 @@ export default function MainPage() {
                         />
                     </div>
                 </div>
-                <VideoPlayer
-                    className={s.video_block}
-                    videoId='3tBzm-X8tyU'
-                    title='0 Elo Chess — GothamChess'
-                />
             </section>
             <GameHistory
                 games={history.games}
