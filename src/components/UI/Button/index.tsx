@@ -16,6 +16,10 @@ type Props = {
 
     className?: string;
     styleProps?: React.CSSProperties;
+    'aria-label'?: string;
+    'aria-expanded'?: boolean;
+    'aria-controls'?: string;
+    'aria-pressed'?: boolean;
 
     onClick: () => void;
 }
@@ -29,6 +33,11 @@ export default function Button(props: Props) {
 
     return (
         <button
+            type="button"
+            aria-label={props['aria-label']}
+            aria-expanded={props['aria-expanded']}
+            aria-controls={props['aria-controls']}
+            aria-pressed={props['aria-pressed']}
             className={clsx(
                 props.className,
                 s.button,
@@ -46,7 +55,7 @@ export default function Button(props: Props) {
                 </span>
             )}
             {props.text && <span>{props.text}</span>}
-            {props.icon && <img src={props.icon} alt='Button Icon' draggable={false} />}
+            {props.icon && <img src={props.icon} alt={props['aria-label'] ? '' : 'Button Icon'} draggable={false} />}
         </button>
     )
 }

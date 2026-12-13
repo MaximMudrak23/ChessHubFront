@@ -1,10 +1,12 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
+import { DEFAULT_GAME_MODE, type GameMode } from '@/types/gameMode.types';
 
 export type SearchStatus = {
     searching: boolean;
     eloRange: number | null;
     searchStartedAt?: string | null;
+    mode?: GameMode;
 };
 
 type MatchmakingStore = {
@@ -12,10 +14,11 @@ type MatchmakingStore = {
     eloRange: number | null;
     searchStartedAt: number | null;
     isStartingSearch: boolean;
+    mode: GameMode;
     revision: number;
     statusRevision: number;
 
-    startSearch: () => void;
+    startSearch: (mode?: GameMode) => void;
     finishStartingSearch: () => void;
     setSearchStatus: (status: SearchStatus) => void;
     setIsSearching: (value: boolean) => void;
@@ -31,12 +34,14 @@ export const useMatchmakingStore = create<MatchmakingStore>()(
             eloRange: null,
             searchStartedAt: null,
             isStartingSearch: false,
+            mode: DEFAULT_GAME_MODE,
             revision: 0,
             statusRevision: 0,
 
-            startSearch: () => set(state => ({
+            startSearch: (mode = DEFAULT_GAME_MODE) => set(state => ({
                 isSearching: true,
                 isStartingSearch: true,
+                mode,
                 searchStartedAt: Date.now(),
                 revision: state.revision + 1,
             })),
@@ -47,6 +52,7 @@ export const useMatchmakingStore = create<MatchmakingStore>()(
             setSearchStatus: status => set(state => ({
                 statusRevision: state.statusRevision + 1,
                 isSearching: status.searching,
+                mode: status.searching ? status.mode ?? state.mode : DEFAULT_GAME_MODE,
                 eloRange: status.searching ? status.eloRange : null,
                 searchStartedAt: status.searching
                     ? status.searchStartedAt
@@ -64,6 +70,7 @@ export const useMatchmakingStore = create<MatchmakingStore>()(
                 eloRange: null,
                 searchStartedAt: null,
                 isStartingSearch: false,
+                mode: DEFAULT_GAME_MODE,
                 revision: state.revision + 1,
             }))
         }),
@@ -73,6 +80,7 @@ export const useMatchmakingStore = create<MatchmakingStore>()(
                 isSearching: state.isSearching,
                 eloRange: state.eloRange,
                 searchStartedAt: state.searchStartedAt,
+                mode: state.mode,
             }),
         }
     )

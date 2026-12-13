@@ -1,4 +1,5 @@
 import type { BACKGROUNDS, BOARDS, CHESS_PIECES } from '@/constants/paths';
+import type { GameRatings } from './gameMode.types';
 
 export type IconType = { title: string; iconURL: string; }
 export type BoardTheme = keyof typeof BOARDS;
@@ -26,6 +27,7 @@ export type User = {
     name: string;
     email: string;
     elo: number;
+    ratings?: GameRatings;
     role: UserRole;
     userIcons?: IconType[];
     description?: string;

@@ -49,4 +49,18 @@
             border-radius: 5px;
         }
     }
+
+    @media (max-width: 760px) {
+        flex-wrap: wrap;
+
+        .user_buttons {
+            flex-basis: 100%;
+            min-width: 0;
+            padding-inline: 0;
+
+            & > * {
+                width: min(265px, 100%);
+            }
+        }
+    }
 }

@@ -5,7 +5,7 @@ export const isObjectId = (value: string) => /^[a-f\d]{24}$/i.test(value);
 type Options<T> = {
     event: string;
     onUpdate: (data: T) => void;
-    loadSnapshot: () => Promise<T>;
+    loadSnapshot?: () => Promise<T>;
     join?: () => void;
     leave?: () => void;
     accepts?: (data: T) => boolean;
@@ -26,6 +26,7 @@ export function subscribeToSocketState<T>(options: Options<T>) {
     }
 
     async function synchronize() {
+        if (!options.loadSnapshot) return;
         const requestVersion = ++version;
         const snapshotVersion = options.getSnapshotVersion?.();
         try {

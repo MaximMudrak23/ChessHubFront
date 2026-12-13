@@ -3,6 +3,7 @@ import type { GameHistoryResponse } from '@/types/gameHistory.types';
 import { API_URL } from './config';
 import type { ServerGame } from '@/utils/mapServerGameToClientGame';
 import type { GameStatus } from '@/pages/GamePage/components/ChessBoard/utils/types/chess.types';
+import type { GameMode } from '@/types/gameMode.types';
 
 export class GameMoveError extends Error {
     readonly status: number;
@@ -31,12 +32,14 @@ export async function getGameHistory(
     return res.json();
 }
 
-export async function findGame(token: string) {
+export async function findGame(token: string, mode: GameMode) {
     const res = await fetch(`${API_URL}/game/find`, {
         method: 'POST',
         headers: {
             Authorization: `Bearer ${token}`,
+            'Content-Type': 'application/json',
         },
+        body: JSON.stringify({ mode }),
     });
 
     if (!res.ok) {

@@ -27,17 +27,22 @@ export function watchMatchmaking(userId: string, token: string, onGameFound: (ga
     }
 
     async function search() {
-        if (!isCurrent() || !socket.connected || !joined || !synchronized || pending || !useMatchmakingStore.getState().isSearching) return;
+        const { isSearching, revision, mode } = useMatchmakingStore.getState();
+        if (!isCurrent() || !socket.connected || !joined || !synchronized || pending || !isSearching) return;
         pending = true;
         const requestVersion = version;
-        const revision = useMatchmakingStore.getState().revision;
         try {
-            const data = await findGame(token);
+            const data = await findGame(token, mode);
             if (!isCurrent() || requestVersion !== version) return;
             if (revision !== useMatchmakingStore.getState().revision) return;
 
             if (data.status === 'searching') {
-                useMatchmakingStore.getState().setEloRange(data.eloRange);
+                useMatchmakingStore.getState().setSearchStatus({
+                    searching: true,
+                    eloRange: data.eloRange,
+                    mode: data.mode,
+                    searchStartedAt: data.searchStartedAt,
+                });
             } else if (data.status === 'matched' || data.status === 'in_game') {
                 found(String(data.game._id), data.status === 'matched');
             }

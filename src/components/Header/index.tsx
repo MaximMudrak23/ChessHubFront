@@ -12,6 +12,33 @@ import { useMatchmakingStore, type SearchStatus } from '@/store/matchmakingStore
 import { getSearchStatus } from '@/api/gameApi'
 import { subscribeToSocketState } from '@/socket/subscribeToSocketState'
 
+const initialEloRange = 200;
+const secondMs = 1000;
+
+function SearchElapsedTime({ searchStartedAt }: { searchStartedAt: number | null }) {
+    // Keep the displayed start stable when the server confirms the search.
+    const [startedAt] = useState(() => {
+        const now = Date.now();
+        return Math.min(searchStartedAt ?? now, now);
+    });
+    const [now, setNow] = useState(Date.now);
+
+    useEffect(() => {
+        let timer: number;
+        const scheduleTick = () => {
+            const elapsed = Date.now() - startedAt;
+            timer = window.setTimeout(() => {
+                setNow(Date.now());
+                scheduleTick();
+            }, secondMs - elapsed % secondMs);
+        };
+        scheduleTick();
+        return () => window.clearTimeout(timer);
+    }, [startedAt]);
+
+    return <>{1 + Math.floor(Math.max(0, now - startedAt) / secondMs)}s</>;
+}
+
 export default function Header() {
     const user = useUserStore(s => s.user);
     const token = useUserStore(s => s.token);
@@ -22,7 +49,6 @@ export default function Header() {
 
     const setSearchStatus = useMatchmakingStore(s => s.setSearchStatus);
 
-    const [searchSeconds, setSearchSeconds] = useState(0);
     const [isOpen,setIsOpen] = useState<boolean>(false);
     const [width,setWidth] = useState(window.innerWidth);
     
@@ -43,25 +69,6 @@ export default function Header() {
             setIsOpen(false);
         }
     }, [width]);
-
-    useEffect(() => {
-        if (!isSearching || !searchStartedAt) {
-            setSearchSeconds(0);
-            return;
-        }
-
-        const updateSeconds = () => {
-            setSearchSeconds(
-                Math.floor((Date.now() - searchStartedAt) / 1000)
-            )
-        }
-
-        updateSeconds();
-
-        const timer = setInterval(updateSeconds, 1000);
-
-        return () => clearInterval(timer);
-    }, [isSearching, searchStartedAt]);
 
     useEffect(() => {
         if (!user?.id || !token) return;
@@ -96,7 +103,7 @@ export default function Header() {
                         padding: 12,
                         borderRadius: 10,
                     }}>
-                        Searching... {searchSeconds}s {eloRange ? `±${eloRange} Elo` : ''}
+                        Searching... <SearchElapsedTime searchStartedAt={searchStartedAt} /> ±{eloRange ?? initialEloRange} Elo
                     </p>
                 )}
                 

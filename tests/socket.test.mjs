@@ -244,6 +244,7 @@ test('search waits for connection, joins own room before HTTP, cancels and rejec
         assert.equal(path, '/game/find');
         assert.equal(options.method, 'POST');
         assert.equal(options.headers.Authorization, 'Bearer jwt-a');
+        assert.deepEqual(JSON.parse(options.body), { mode: 'blitz' });
         assert.equal(socket.listeners('match:found').length, 1);
         assert.deepEqual(operations.at(-1), ['matchmaking:join', ownId]);
         return response.promise;
@@ -251,7 +252,7 @@ test('search waits for connection, joins own room before HTTP, cancels and rejec
     const onFound = t.mock.fn();
     const stop = watchMatchmaking(ownId, 'jwt-a', onFound);
     t.after(stop);
-    useMatchmakingStore.getState().startSearch();
+    useMatchmakingStore.getState().startSearch('blitz');
     assert.equal(fetch.mock.callCount(), 0);
     open();
     assert.equal(fetch.mock.callCount(), 1);

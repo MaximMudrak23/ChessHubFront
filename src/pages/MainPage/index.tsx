@@ -3,16 +3,24 @@ import SteamContentWrapper from '../../components/SteamContentWrapper'
 import Button from '../../components/UI/Button'
 import { useUserStore } from '@/store/userStore'
 import { useNavigate } from 'react-router-dom';
-import { useState, useEffect } from 'react';
+import { useId, useState, useEffect } from 'react';
 import { cancelSearch, getSearchStatus, getActiveGame } from '@/api/gameApi';
 import { useMatchmakingStore } from '@/store/matchmakingStore';
 import { getSocketSessionVersion } from '@/socket/socket';
 import GameHistory from './components/GameHistory';
 import { useGameHistory } from './hooks/useGameHistory';
+import GameModeOptions from './components/GameModeOptions';
+import { DEFAULT_GAME_MODE, INITIAL_GAME_RATING, type GameMode } from '@/types/gameMode.types';
+import { SVG } from '@/constants/paths';
+import { me } from '@/api/authApi';
 
 export default function MainPage() {
     const navigate = useNavigate();
     const history = useGameHistory();
+    const optionsId = useId();
+    const [selectedMode, setSelectedMode] = useState<GameMode>(DEFAULT_GAME_MODE);
+    const [showOptions, setShowOptions] = useState(false);
+    const [isCancelling, setIsCancelling] = useState(false);
     const [activeGame, setActiveGame] = useState<{ id: string | null; session: number } | null>(null);
     const session = getSocketSessionVersion();
     const activeGameID = activeGame?.session === session ? activeGame.id : null;
@@ -21,14 +29,19 @@ export default function MainPage() {
     const token = useUserStore(s => s.token);
 
     const isSearching = useMatchmakingStore(s => s.isSearching);
+    const searchMode = useMatchmakingStore(s => s.mode);
     const startSearch = useMatchmakingStore(s => s.startSearch);
     const clearMatchmaking = useMatchmakingStore(s => s.clearMatchmaking);
 
-    const buttonText = activeGameID ? 'Return to Game' : isSearching ? 'Cancel Search' : 'Find Game (Rating)';
-    const buttonColor = activeGameID ? 'blue' : isSearching ? 'red' : 'green';
+    const rating = user?.ratings?.[selectedMode] ?? INITIAL_GAME_RATING;
+    const buttonText = activeGameID ? 'Return to Game' : isCancelling ? 'Cancelling Search'
+        : isSearching ? 'Cancel Search' : `Find Game (${rating})`;
+    const buttonColor = activeGameID ? 'blue' : isSearching || isCancelling ? 'red' : 'green';
+    const optionsOpen = showOptions && !activeGameID;
+    const canSelectMode = !isSearching && !isCancelling && !activeGameID;
 
     async function handleFindGame() {
-        if (!user || !token) return;
+        if (!user || !token || isCancelling) return;
 
         if (activeGameID) {
             navigate(`/game/${activeGameID}`);
@@ -36,6 +49,8 @@ export default function MainPage() {
         }
 
         if (isSearching) {
+            setIsCancelling(true);
+            setSelectedMode(searchMode);
             clearMatchmaking();
             const revision = useMatchmakingStore.getState().revision;
             try {
@@ -51,11 +66,13 @@ export default function MainPage() {
                 } catch (statusError) {
                     console.log(statusError);
                 }
+            } finally {
+                setIsCancelling(false);
             }
             return;
         }
 
-        startSearch();
+        startSearch(selectedMode);
     }
 
     useEffect(() => {
@@ -73,18 +90,55 @@ export default function MainPage() {
         return () => { active = false; };
     }, [token, user?.id]);
 
+    useEffect(() => {
+        if (!token) return;
+        let active = true;
+        const currentSession = getSocketSessionVersion();
+        const previousRatings = useUserStore.getState().user?.ratings;
+
+        me(token).then(({ user }) => {
+            const store = useUserStore.getState();
+            if (active && currentSession === getSocketSessionVersion() && store.user?.ratings === previousRatings && user.ratings) {
+                store.setRatings(user.ratings);
+            }
+        }).catch(console.log);
+
+        return () => { active = false; };
+    }, [token, user?.id]);
+
     return (
         <SteamContentWrapper>
             <section className={s.top_section} aria-labelledby='play-chess-title'>
                 <div className={s.game_block}>
                     <div className={s.matchmaking_group}>
                         <h1 id='play-chess-title' className={s.title}>Play Chess</h1>
-                        <Button
-                            text={buttonText}
-                            variant={buttonColor}
-                            animation='game'
-                            className={s.button}
-                            onClick={handleFindGame}
+                        <div className={s.matchmaking_actions}>
+                            <Button
+                                text={buttonText}
+                                variant={buttonColor}
+                                animation='game'
+                                className={s.button}
+                                active={!isCancelling}
+                                onClick={handleFindGame}
+                            />
+                            <Button
+                                icon={SVG.matchmakingOptions}
+                                variant='green'
+                                animation='game'
+                                className={s.mode_button}
+                                aria-label='Game mode'
+                                aria-expanded={optionsOpen}
+                                aria-controls={optionsId}
+                                active={!activeGameID}
+                                onClick={() => setShowOptions(open => !open)}
+                            />
+                        </div>
+                        <GameModeOptions
+                            id={optionsId}
+                            open={optionsOpen}
+                            canSelectMode={canSelectMode}
+                            selectedMode={isSearching ? searchMode : selectedMode}
+                            onSelectMode={setSelectedMode}
                         />
                     </div>
                     <div className={s.lobby_group}>

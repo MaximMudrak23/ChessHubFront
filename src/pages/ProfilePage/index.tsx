@@ -109,8 +109,10 @@ export default function ProfilePage() {
 
                 <div className={s.user_buttons}>
                     <ProfilePlate
+                        key={profileUser.id}
                         isElo
-                        text={`${profileUser.elo}`}
+                        elo={profileUser.elo}
+                        ratings={profileUser.ratings}
                     />
                     {profileSong && (
                         <ProfileSongPlate song={profileSong} />

@@ -21,13 +21,32 @@
 .lobby_group {
     display: flex;
     flex-direction: column;
+}
+
+.lobby_group {
     gap: 12px;
 }
 
 .title {
+    margin-bottom: 12px;
     font-size: 1.875rem;
     font-weight: 600;
     line-height: 1.2;
+}
+
+.matchmaking_actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) clamp(54px, 9vw, 80px);
+    gap: 8px;
+}
+
+.matchmaking_actions .mode_button {
+    border-radius: 8px;
+
+    img {
+        width: clamp(24px, 4vw, 36px);
+        height: auto;
+    }
 }
 
 .game_block .button {
@@ -37,4 +56,9 @@
     border-radius: 8px;
     font-size: clamp(1.125rem, 2.5vw, 2rem);
     font-weight: 600;
+}
+
+.matchmaking_actions .button {
+    min-height: clamp(54px, 9vw, 80px);
+    padding-inline: 8px;
 }

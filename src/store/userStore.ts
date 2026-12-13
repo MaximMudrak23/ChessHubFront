@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import type { User } from "@/types/user.types";
+import type { GameRatings } from '@/types/gameMode.types';
 import type { BACKGROUNDS } from '@/constants/paths';
 import { getPieceDisplayMode } from '@/utils/pieceDisplayPreference';
 import type { GameplayPreferencesState } from './gameplayPreferencesStore';
@@ -13,6 +14,7 @@ type UserStore = GameplayPreferencesState & {
 
     setAuth: (user: User, token: string) => void;
     setUser: (user: User) => void;
+    setRatings: (ratings: GameRatings) => void;
     setBackgroundOverride: (background: keyof typeof BACKGROUNDS | null) => void;
     finishLoading: () => void;
     logout: () => void;
@@ -54,6 +56,7 @@ export const useUserStore = create<UserStore>(set => ({
         return { user: nextUser };
     }),
     setBackgroundOverride: backgroundOverride => set({backgroundOverride}),
+    setRatings: ratings => set(state => state.user ? { user: { ...state.user, ratings, elo: ratings.rapid } } : state),
 
     finishLoading: () => set({
         isLoading: false,

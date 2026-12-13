@@ -3,6 +3,7 @@ import { API_URL } from '@/api/config';
 import { useUserStore } from '@/store/userStore';
 import { useGameStore } from '@/store/gameStore';
 import { useMatchmakingStore } from '@/store/matchmakingStore';
+import type { GameRatings } from '@/types/gameMode.types';
 
 export const socket = io(API_URL, {
     autoConnect: false,
@@ -47,6 +48,8 @@ function requireLogin() {
 socket.on('connect_error', error => {
     if (error.message === 'Unauthorized') requireLogin();
 });
+
+socket.on('user:ratings:update', (ratings: GameRatings) => useUserStore.getState().setRatings(ratings));
 
 socket.on('disconnect', reason => {
     if (reason === 'io server disconnect' && useUserStore.getState().token) {
