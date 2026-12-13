@@ -8,3 +8,36 @@
 
     user-select: none;
 }
+
+@media (max-width: 680px) {
+    section.admin_page {
+        min-width: 0;
+    }
+
+    .options_screen {
+        flex-direction: column;
+        padding-top: 0;
+
+        > :first-child {
+            display: flex;
+            flex: none;
+            min-width: 0;
+            max-width: none;
+            border-right: 0;
+            border-bottom: 1px solid #3C3B39;
+
+            > button {
+                min-width: 0;
+            }
+        }
+
+        > section {
+            min-width: 0;
+            padding-bottom: 40px;
+
+            > :first-child :is(input, :has(> input)) {
+                min-width: 0;
+            }
+        }
+    }
+}

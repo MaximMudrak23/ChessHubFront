@@ -25,13 +25,13 @@ const ADMIN_OPTIONS = [
 
 export default function AdminPage() {
     return (
-        <SteamContentWrapper styleProps={{backgroundColor: 'transparent'}}>
+        <SteamContentWrapper className={s.admin_page} styleProps={{backgroundColor: 'transparent'}}>
             <div className={s.title}>
                 <img src={SVG.gear} alt="Gear" draggable={false} />
                 <h1>Admin</h1>
             </div>
 
-            <OptionsScreen options={ADMIN_OPTIONS} />
+            <OptionsScreen options={ADMIN_OPTIONS} className={s.options_screen} />
         </SteamContentWrapper>
     )
 }

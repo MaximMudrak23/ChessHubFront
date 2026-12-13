@@ -12,6 +12,7 @@
 
     .short_info_container {
         flex: 1;
+        min-width: 0;
 
         display: flex;
         flex-direction: column;
@@ -40,58 +41,74 @@
         }
     }
 
-    .expand_button_container {
-        width: 100px;
+    .expand_button {
+        flex: 0 0 100px;
+        align-self: center;
+        height: 48px;
+        border: 0;
+        background: transparent;
+        cursor: pointer;
 
         display: flex;
         align-items: center;
         justify-content: center;
 
-        transition: transform 0.25s ease;
+        img {
+            width: 45px;
+            height: 45px;
+            transition: transform 0.25s ease, filter 0.25s ease;
+        }
 
-        &.expand_button_container_rotate {
+        &[aria-expanded='true'] img {
             transform: rotate(-90deg);
         }
 
-        .expand_button img {
-            width: 45px;
-            height: 45px;
-            transition: filter 0.25s ease;
+        &:hover img {
+            filter: drop-shadow(0px 0px 10px #e3e3e3);
+        }
 
-            &:hover {
-                filter: drop-shadow(0px 0px 10px #e3e3e3);
-            }
+        @media (max-width: 680px) {
+            flex-basis: 48px;
         }
     }
 }
 
 .details {
     background-color: #1e1e1e;
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
-    
-    max-height: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: 0fr;
     padding: 0 12px;
     border-top: 1px solid transparent;
     border-bottom: 1px solid transparent;
-    transition: max-height 0.5s ease, padding 0.5s ease, border-color 0.5s ease;
+    transition: grid-template-rows 0.5s ease, padding 0.5s ease, border-color 0.5s ease;
 
     &.open {
-        max-height: 1000px;
+        grid-template-rows: 1fr;
         padding: 12px;
         border-top: 1px solid rgba(#FFF, 0.25);
         border-bottom: 1px solid rgba(#FFF, 0.25);
     }
 
+    .details_content {
+        overflow: hidden;
+    }
+
     .details_field {
         display: grid;
-        grid-template-columns: max-content 1fr;
+        grid-template-columns: max-content minmax(0, 1fr);
         align-items: center;
         gap: 16px;
         
         .value {
             color: rgba(#FFF, 0.75);
+            overflow-wrap: anywhere;
+        }
+
+        @media (max-width: 480px) {
+            grid-template-columns: minmax(0, 1fr);
+            gap: 0;
+            margin-bottom: 8px;
         }
         
         .edit {
