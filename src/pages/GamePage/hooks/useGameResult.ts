@@ -4,8 +4,10 @@ import type { GameStatus } from '../components/ChessBoard/utils/types/chess.type
 
 export const boardResultAnimationMs = 1400;
 
-export function isAnimatedGameResult(status: GameStatus): status is 'checkmate' | 'resignation' {
-    return status === 'checkmate' || status === 'resignation';
+export type AnimatedGameResult = 'checkmate' | 'resignation' | 'timeout';
+
+export function isAnimatedGameResult(status: GameStatus): status is AnimatedGameResult {
+    return status === 'checkmate' || status === 'resignation' || status === 'timeout';
 }
 
 export function useGameResult() {

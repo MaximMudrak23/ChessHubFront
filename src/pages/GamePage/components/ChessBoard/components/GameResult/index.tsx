@@ -55,6 +55,10 @@ export default function GameResult({
             reason = 'Checkmate';
         }
 
+        if (gameStatus === 'timeout') {
+            reason = 'Time forfeit';
+        }
+
         if (gameStatus === 'resignation' && winnerSide) {
             const loserSide =
                 winnerSide === 'white' ? 'Black' : 'White';

@@ -24,10 +24,7 @@ export function useResignGame() {
     );
 
     async function resignGame() {
-        if (!token || !gameId || !currentPlayer) return;
-
-        const confirmed = window.confirm('Resign the game?');
-        if (!confirmed) return;
+        if (!canResign || !token || !gameId || !currentPlayer) return;
 
         const winner = currentPlayer.side === 'white' ? 'black' : 'white';
 

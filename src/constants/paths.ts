@@ -156,6 +156,7 @@ export const SVG = {
     expandIcon: '/svg/expand-icon.svg',
     adminEditIcon: '/svg/admin-edit-icon.svg',
     resignIcon: '/svg/resign-icon.svg',
+    timeoutIcon: '/svg/game-timeout-icon.svg',
     matchmakingOptions: '/svg/matchmaking-options.svg',
     bullet: '/svg/bullet.svg',
     blitz: '/svg/blitz.svg',

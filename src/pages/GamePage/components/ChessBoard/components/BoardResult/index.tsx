@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react';
 import { SVG } from '@/constants/paths';
-import { boardResultAnimationMs } from '../../../../hooks/useGameResult';
+import { boardResultAnimationMs, type AnimatedGameResult } from '../../../../hooks/useGameResult';
 import type { Side } from '../../../../utils/types/game.types';
 import { cellSize, squareToPosition } from '../../utils/lib/board';
 import { getPieceSide } from '../../utils/lib/getPiece';
@@ -11,10 +11,11 @@ const outcomes = {
     winner: { label: 'Winner', icon: '/svg/game-winner-icon.svg' },
     resignation: { label: 'Resign', icon: SVG.resignIcon },
     checkmate: { label: 'Checkmate', icon: '/svg/game-checkmate-icon.svg' },
+    timeout: { label: 'Timeout', icon: SVG.timeoutIcon },
 };
 
 type Props = {
-    reason: 'checkmate' | 'resignation';
+    reason: AnimatedGameResult;
     winnerSide: Side;
     pieces: PieceType[];
     perspective: Side;

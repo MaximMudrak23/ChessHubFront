@@ -21,6 +21,7 @@ type Props =
         userName: string;
         userIcons?: IconType[];
         userElo: number;
+        ratingDisplay?: ReactNode;
         isActive?: boolean;
         details?: ReactNode;
     }
@@ -48,7 +49,7 @@ export default function UserCard(props: Props) {
                 <>
                     {props.details && <div className={s.usercard_details}>{props.details}</div>}
                     <div className={s.elo_folder}>
-                        <span>{props.userElo} elo</span>
+                        {props.ratingDisplay ?? <span>{props.userElo} elo</span>}
                     </div>
                 </>
             }

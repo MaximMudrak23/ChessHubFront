@@ -19,6 +19,7 @@ export type GameStatus =
     | 'fifty-move-draw'
     | 'threefold-repetition-draw'
     | 'insufficient-material-draw'
+    | 'timeout'
     | 'resignation';
 
 export type PieceType = {

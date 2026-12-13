@@ -3,7 +3,7 @@ import ChessBoard from './components/ChessBoard'
 import SidePanel from './components/SidePanel'
 import { selectPieceDisplayMode, useUserStore } from '@/store/userStore'
 import { useGameStore } from '@/store/gameStore'
-import { useParams } from 'react-router-dom';
+import { useLocation, useParams } from 'react-router-dom';
 import { useLoadGame } from './components/ChessBoard/hooks/useLoadGame'
 import { useGameSounds } from './hooks/useGameSounds'
 import { useMoveNavigation } from './hooks/useMoveNavigation'
@@ -11,6 +11,7 @@ import { getMissingPieces } from './utils/capturedPieces'
 
 export default function GamePage() {
     const { id } = useParams();
+    const { state } = useLocation();
 
     const user = useUserStore(s => s.user);
     const pieceDisplayMode = useUserStore(selectPieceDisplayMode);
@@ -22,6 +23,7 @@ export default function GamePage() {
     const winnerSide = useGameStore(s => s.winnerSide);
     const gameId = useGameStore(s => s.gameId);
     const isActive = useGameStore(s => s.isActive);
+    const clock = useGameStore(s => s.clock);
     const gameStatus = useGameStore(s => s.gameStatus);
     const isMovePending = useGameStore(s => s.isMovePending);
     
@@ -60,11 +62,14 @@ export default function GamePage() {
                 lastMove={navigation.position ? navigation.position.lastMove : lastMove}
             />
             <SidePanel
+                key={gameId}
                 players={players}
                 moves={moves}
                 missingPieces={getMissingPieces(displayedPieces, pieceDisplayMode)}
                 perspective={perspective}
                 currentTurn={displayTurn}
+                clock={isActive && currentPlayer ? clock : null}
+                matchFoundAt={state?.matchFoundAt}
                 viewedPly={navigation.viewedPly}
                 canNavigate={navigation.canNavigate}
                 onSelectPly={navigation.selectPly}

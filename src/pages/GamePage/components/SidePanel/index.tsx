@@ -2,8 +2,9 @@ import s from './styles.module.scss'
 import UserCard from '../../../../components/User/UserCard';
 import MoveRow from './components/MoveRow';
 import CapturedPieceList from './components/CapturedPieceList';
-import Button from '@/components/UI/Button';
-import type { Players, Side, Move } from '../../utils/types/game.types';
+import ResignButton from './components/ResignButton';
+import PlayerClock from './components/PlayerClock';
+import type { Players, Side, Move, GameClock } from '../../utils/types/game.types';
 import { getSortedUsers } from './utils/getSortedUsers';
 import { useEffect, useRef } from 'react';
 import { SVG } from '@/constants/paths';
@@ -18,6 +19,8 @@ type Props = {
     moves?: Move[];
     missingPieces: MissingPieces;
     currentTurn: Side;
+    clock: GameClock | null;
+    matchFoundAt?: number;
     viewedPly: number;
     canNavigate: boolean;
     onSelectPly: (ply: number) => void;
@@ -63,6 +66,9 @@ export default function SidePanel(props: Props) {
                         userName={user.userName}
                         userIcons={user.userIcons}
                         userElo={user.userElo}
+                        ratingDisplay={props.clock && (
+                            <PlayerClock clock={props.clock} side={user.side} rating={user.userElo} matchFoundAt={props.matchFoundAt} />
+                        )}
                         variation={'card'}
                         isActive={user.side === props.currentTurn}
                         details={props.missingPieces[user.side].length > 0 && (
@@ -112,16 +118,7 @@ export default function SidePanel(props: Props) {
             {moveError && <p className={s.notice} role="alert">{moveError}</p>}
 
             {canResign &&
-                <div className={s.button_folder}>
-                    <Button
-                        icon={SVG.resignIcon}
-                        active={true}
-                        variant='glass'
-                        animation='white-hover'
-                        onClick={resignGame}
-                        className={s.button}
-                    />
-                </div>
+                <ResignButton onResign={resignGame} />
             }
         </div>
     )

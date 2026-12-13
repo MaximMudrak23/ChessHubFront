@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { Players, Side, Move } from '@/pages/GamePage/utils/types/game.types';
+import type { Players, Side, Move, GameClock } from '@/pages/GamePage/utils/types/game.types';
 import type { PieceType, PieceCode, Square, PromotionPiece } from '@/pages/GamePage/components/ChessBoard/utils/types/chess.types';
 import type { GameStatus } from '@/pages/GamePage/components/ChessBoard/utils/types/chess.types';
 import {
@@ -21,6 +21,8 @@ export type Game = {
     isActive: boolean;
     players: Players;
     currentTurn: Side;
+    clock: GameClock | null;
+    serverRevision: number | null;
     moves: Move[];
     pieces: PieceType[];
     lastMove: {
@@ -50,6 +52,8 @@ export type GameStore = {
     moveError: string | null;
     players: Players | null;
     currentTurn: Side;
+    clock: GameClock | null;
+    serverRevision: number | null;
     moves: Move[];
     pieces: PieceType[];
     lastMove: {
@@ -84,6 +88,8 @@ export const useGameStore = create<GameStore>((set) => ({
     moveError: null,
     players: null,
     currentTurn: 'white',
+    clock: null,
+    serverRevision: null,
     moves: [],
     pieces: [],
     lastMove: null,
@@ -98,6 +104,8 @@ export const useGameStore = create<GameStore>((set) => ({
         const latestPly = countPlies(game.moves);
         const navigationPositions = getNavigationPositions(game.moves, game.positionHistory);
         const sameGame = state.gameId === game.gameId;
+        if (sameGame && state.serverRevision != null && game.serverRevision != null &&
+            game.serverRevision < state.serverRevision) return state;
         const variation = !game.isActive && sameGame && navigationPositions && state.variation && state.variation.rootPly <= latestPly
             ? state.variation : null;
         return {
@@ -115,6 +123,8 @@ export const useGameStore = create<GameStore>((set) => ({
             moveError: null,
             players: game.players,
             currentTurn: game.currentTurn,
+            clock: game.clock ?? null,
+            serverRevision: game.serverRevision ?? null,
             moves: game.moves,
             pieces: game.pieces,
             lastMove: game.lastMove,
@@ -189,6 +199,8 @@ export const useGameStore = create<GameStore>((set) => ({
         moveError: null,
         players: null,
         currentTurn: 'white',
+        clock: null,
+        serverRevision: null,
         moves: [],
         pieces: [],
         lastMove: null,

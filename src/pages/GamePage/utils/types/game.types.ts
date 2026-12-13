@@ -1,7 +1,14 @@
 import type { IconType } from '@/types/user.types'
 
 export type Side = 'white' | 'black';
-export type PlayerType = 'human' | 'bot';
+export type PlayerType = 'human' | 'user' | 'bot';
+
+export type GameClock = {
+    remainingMs: Record<Side, number>;
+    runningSide: Side;
+    receivedAt: number;
+    deadline: number;
+};
 
 export type Player = {
     type: PlayerType;

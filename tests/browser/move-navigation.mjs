@@ -788,6 +788,21 @@ try {
 
     await evaluate('__server=__fixture(2); __renderGame()');
     await waitFor('__state().isActive && document.querySelector("[data-chess-board]")'); await ply(2);
+    await evaluate('__update(__fixture(2,{status:"finished",finishedReason:"timeout",winner:"black"}))');
+    const timedOutKing = boardResult('White: Timeout');
+    const timeoutWinner = boardResult('Black: Winner');
+    await waitFor(`${timedOutKing}?.querySelector('img')?.naturalWidth > 0 && ${timeoutWinner}`);
+    assert.equal(await evaluate(`${timedOutKing}.querySelector('img').getAttribute('src')`), '/svg/game-timeout-icon.svg');
+    await waitFor(`${timedOutKing}.getAnimations({subtree:true}).some(animation => animation.playState === 'running')`);
+    assert.equal(await evaluate(resultOpen), false, 'the timeout modal waits for the board animation');
+    await waitFor(resultOpen);
+    await evaluate('__renderGame()');
+    await waitFor(`${timedOutKing} && ${timeoutWinner}`);
+    assert.equal(await evaluate(resultOpen), false, 'replays show the timeout on the board');
+    console.log('PASS timeout animates both kings and delays the live result dialog');
+
+    await evaluate('__server=__fixture(2); __renderGame()');
+    await waitFor('__state().isActive && document.querySelector("[data-chess-board]")'); await ply(2);
     await evaluate('__sounds=[]; __server=__fixture(3,{status:"finished",finishedReason:"resignation"}); __renderGame()');
     await waitFor('!__state().isActive && document.querySelector("[data-chess-board]")');
     assert.equal(await evaluate(resultOpen),false,'cached active state must not turn replay entry into live completion');

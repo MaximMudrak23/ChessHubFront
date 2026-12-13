@@ -17,6 +17,9 @@ export type ServerGame = {
     white: ServerPlayer;
     black: ServerPlayer;
     currentTurn: Game['currentTurn'];
+    __v?: number;
+    clock?: { whiteMs: number; blackMs: number; deadlineAt: string };
+    serverTime?: number;
     status: string;
     finishedReason?: GameStatus;
     moves?: Game['moves'];
@@ -30,6 +33,8 @@ export type ServerGame = {
 };
 
 export function mapServerGameToClientGame(serverGame: ServerGame): Game {
+    const clock = serverGame.status === 'active' ? serverGame.clock : undefined;
+    const receivedAt = Date.now();
     return {
         gameId: String(serverGame._id),
         isActive: serverGame.status === 'active',
@@ -59,6 +64,13 @@ export function mapServerGameToClientGame(serverGame: ServerGame): Game {
         },
 
         currentTurn: serverGame.currentTurn,
+        serverRevision: serverGame.__v ?? null,
+        clock: clock && typeof serverGame.serverTime === 'number' ? {
+            remainingMs: { white: clock.whiteMs, black: clock.blackMs },
+            runningSide: serverGame.currentTurn,
+            receivedAt,
+            deadline: receivedAt + Date.parse(clock.deadlineAt) - serverGame.serverTime,
+        } : null,
         moves: serverGame.moves ?? [],
         pieces: serverGame.pieces ?? [],
         lastMove: serverGame.lastMove ?? null,

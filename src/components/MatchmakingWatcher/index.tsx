@@ -14,7 +14,7 @@ export default function MatchmakingWatcher() {
 
         return watchMatchmaking(userId, token, (gameId, announce) => {
             if (announce) playGameStartOnce(gameId);
-            navigate(`/game/${gameId}`);
+            navigate(`/game/${gameId}`, { state: announce ? { matchFoundAt: Date.now() } : null });
         });
     }, [userId, token, navigate]);
 
