@@ -159,7 +159,7 @@ export default function BoardAndFiguresOption() {
                     animation='white-hover'
                     styleProps={{background: '#2B2927'}}
                     onClick={handleDecline}
-                    active={!isSaving}
+                    active={!isSaving && hasChanges}
                 />
                 <Button
                     text={isSaving ? 'Saving...' : 'Save'}
