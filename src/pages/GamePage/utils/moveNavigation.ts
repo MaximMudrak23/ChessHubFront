@@ -46,8 +46,15 @@ export function getPositionAtPly(state: NavigationState, ply: number): BoardPosi
 }
 
 export function canAnalyzePosition(state: NavigationState & { isActive: boolean; isMovePending: boolean }): boolean {
-    return Boolean(state.navigationPositions && !state.isMovePending &&
-        !state.isActive);
+    if (state.isActive || state.isMovePending || !state.navigationPositions) return false;
+    const position = getPositionAtPly(state, getNavigationPly(state));
+    return !!position && !hasInsufficientMaterial(position.pieces);
+}
+
+// Match the material draws recognized by the server.
+function hasInsufficientMaterial(pieces: PieceType[]): boolean {
+    const material = pieces.filter(p => p.piece[1] !== 'k');
+    return material.length === 0 || (material.length === 1 && ['b', 'n'].includes(material[0].piece[1]));
 }
 
 // These display-only flags recover castling eligibility, not the server's piece history.

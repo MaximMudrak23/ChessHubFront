@@ -9,6 +9,7 @@
     height: var(--size);
     
     position: relative;
+    z-index: 1;
     border-radius: var(--board-radius);
 }
 

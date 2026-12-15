@@ -76,6 +76,11 @@
     .badge { animation: badge var(--result-duration) ease both; }
     .label { animation: label var(--result-duration) ease both; }
     .icon { animation: icon var(--result-duration) ease both; }
+
+    // Skip the transparent first 10% on mate.
+    .result[data-reason='checkmate'] :is(.highlight, .badge, .label, .icon) {
+        animation-delay: calc(var(--result-duration) * -0.1);
+    }
 }
 
 @keyframes highlight {

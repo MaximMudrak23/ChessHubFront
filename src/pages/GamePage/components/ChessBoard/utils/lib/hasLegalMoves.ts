@@ -1,12 +1,16 @@
-import type { PieceType } from '../types/chess.types';
-import type { Side } from '../../../../utils/types/game.types';
+import type { BoardPosition } from '../../../../utils/moveNavigation';
+import { isKingInCheck } from './isKingInCheck';
 import { getPieceSide } from './getPiece';
 import { getAvailableMoves } from './getAvaibleMoves';
 
-export function hasLegalMoves(pieces: PieceType[], side: Side) {
-    const sidePieces = pieces.filter(p => getPieceSide(p) === side);
+export function hasLegalMoves({ pieces, currentTurn, lastMove }: BoardPosition) {
+    const sidePieces = pieces.filter(p => getPieceSide(p) === currentTurn);
 
     return sidePieces.some(piece =>
-        getAvailableMoves(piece, pieces).length > 0
+        getAvailableMoves(piece, pieces, lastMove).length > 0
     );
+}
+
+export function isCheckmate(position: BoardPosition) {
+    return isKingInCheck(position.pieces, position.currentTurn) && !hasLegalMoves(position);
 }

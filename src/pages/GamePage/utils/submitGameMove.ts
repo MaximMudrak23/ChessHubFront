@@ -5,6 +5,7 @@ import { useUserStore } from '@/store/userStore';
 import { mapServerGameToClientGame } from '@/utils/mapServerGameToClientGame';
 import type { PromotionPiece, Square } from '../components/ChessBoard/utils/types/chess.types';
 
+import { isCheckmate } from '../components/ChessBoard/utils/lib/hasLegalMoves';
 import type { Side } from './types/game.types';
 import { applyAnalysisMove } from './analysisVariation';
 import { CASTLING_ROOK_RIGHTS } from './moveNavigation';
@@ -53,8 +54,10 @@ export async function submitGameMove(
             .map(p => CASTLING_ROOK_RIGHTS[p.square] ?? '').join(''),
         sound: null,
     }, pieceID, targetSquare, promotion);
+    const isMate = preview && isCheckmate(preview);
     useGameStore.setState({
         isMovePending: true, moveError: null,
+        previewMateWinner: isMate ? game.currentTurn : null,
         ...(preview && { pieces: preview.pieces, currentTurn: preview.currentTurn, lastMove: preview.lastMove }),
     });
     try {
@@ -66,7 +69,9 @@ export async function submitGameMove(
     } catch (error) {
         if (!isCurrent()) return;
         if (useGameStore.getState().revision === game.revision) {
-            useGameStore.setState({ pieces: game.pieces, currentTurn: game.currentTurn, lastMove: game.lastMove });
+            useGameStore.setState({
+                pieces: game.pieces, currentTurn: game.currentTurn, lastMove: game.lastMove, previewMateWinner: null,
+            });
         }
         let message = error instanceof Error ? error.message : 'Failed to make move';
         if (error instanceof GameMoveError && error.status === 409) {

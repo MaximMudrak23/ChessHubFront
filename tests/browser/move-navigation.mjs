@@ -64,13 +64,18 @@ pieces: parsePosition(count ? window.__fens[count-1] : INITIAL_POSITION).pieces.
 lastMove: count ? { piece: 'bp', from: 'e7', to: 'e5' } : null,
 ...extra
 });
-window.__mate = () => {
+window.__mate = (beforeMove = false) => {
 const history = [
 'rnbqkbnr/pppppppp/8/8/8/5P2/PPPPP1PP/RNBQKBNR b KQkq -',
 'rnbqkbnr/pppp1ppp/8/4p3/8/5P2/PPPPP1PP/RNBQKBNR w KQkq e6',
 'rnbqkbnr/pppp1ppp/8/4p3/6P1/5P2/PPPPP2P/RNBQKBNR b KQkq g3',
 'rnb1kbnr/pppp1ppp/8/4p3/6Pq/5P2/PPPPP2P/RNBQKBNR w KQkq -'
 ];
+if (beforeMove) return window.__fixture(3, {
+    positionHistory: history.slice(0, 3), pieces: parsePosition(history[2]).pieces,
+    moves: [{whiteMove:'f3', blackMove:'e5'}, {whiteMove:'g4'}],
+    lastMove: {piece:'wp', from:'g2', to:'g4'}
+});
 return window.__fixture(0, {
 status:'finished', finishedReason:'checkmate', winner:'black',
 moves:[{whiteMove:'f3',blackMove:'e5'},{whiteMove:'g4',blackMove:'Qh4#'}],
@@ -859,6 +864,16 @@ try {
         {id:'wk',piece:'wk',square:'e1'}, {id:'bk',piece:'bk',square:'a8'}, {id:'br',piece:'br',square:'e8'}
     ]}); __login('222222222222222222222222'); __renderGame()`);
     await waitFor(`${checkedCell}?.getAnimations().length === 1`);
+    // Test the live CSS animation before pausing it with the Web Animations API.
+    await command('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+    assert.equal(await evaluate(`getComputedStyle(${checkedCell}).boxShadow`), 'rgba(255, 6, 6, 0.32) 0px 0px 0px 9999px inset');
+    assert.equal(await evaluate(`${checkedCell}.getAnimations().length`), 0);
+    await command('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }] });
+    await waitFor(`${checkedCell}.getAnimations().length === 1`);
+    await key('ArrowLeft'); await ply(1);
+    await waitFor(`${checkedCell}.getAnimations().length === 0`);
+    await key('ArrowRight'); await ply(2);
+    await waitFor(`${checkedCell}.getAnimations().length === 1`);
     assert.deepEqual(await evaluate(`(() => {
         const square = ${checkedCell};
         const [pulse] = square.getAnimations();
@@ -873,14 +888,6 @@ try {
         'rgba(255, 6, 6, 0.32) 0px 0px 0px 9999px inset',
     ]);
     assert.equal(await evaluate(`getComputedStyle(${shown('wk','e1')}).filter`), 'none');
-    await command('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
-    assert.equal(await evaluate(`getComputedStyle(${checkedCell}).boxShadow`), 'rgba(255, 6, 6, 0.32) 0px 0px 0px 9999px inset');
-    assert.equal(await evaluate(`${checkedCell}.getAnimations().length`), 0);
-    await command('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }] });
-    await key('ArrowLeft'); await ply(1);
-    await waitFor(`${checkedCell}.getAnimations().length === 0`);
-    await key('ArrowRight'); await ply(2);
-    await waitFor(`${checkedCell}.getAnimations().length === 1`);
     console.log('PASS check pulses only on the king square and stays static with reduced motion');
 
     await evaluate('__server=__mate(); __login(); __renderGame()');
@@ -932,6 +939,46 @@ try {
     assert.equal(await evaluate('__sounds.length'),4,'navigation at the boundary is silent');
     assert.equal(await evaluate(resultOpen),false);
     console.log('PASS checkmate animation replays only at the final position and arrows never replay game-end sound');
+
+    await key('ArrowLeft'); await ply(3);
+    await clickMove('bq', 'd8', 'h4');
+    await waitFor(`!__state().variation && ${matedKing} && ${winningKing}`);
+    assert.equal(await active(), '2. Black: Qh4#');
+
+    await key('ArrowDown'); await ply(0);
+    await clickMove('wp', 'f2', 'f4'); await ply(1);
+    await clickMove('bp', 'e7', 'e5'); await ply(2);
+    await clickMove('wp', 'g2', 'g4'); await ply(3);
+    await clickMove('bq', 'd8', 'h4');
+    await waitFor(`__state().variation?.cursor === 4 && ${matedKing} && !${winningKing}`);
+    assert.equal(await evaluate(`${checkedCell}.getAnimations().length`), 0);
+    assert.equal(await evaluate(`getComputedStyle(${matedKing}.firstElementChild).backgroundColor`), 'rgb(223, 48, 53)');
+    assert.ok(await evaluate(`${matedKing}.firstElementChild.getAnimations().length`));
+    assert.equal(await evaluate(resultOpen), false);
+    await key('ArrowLeft'); await ply(3);
+    await waitFor(`!${matedKing} && !${winningKing}`);
+    await key('ArrowRight'); await ply(4);
+    await waitFor(`${matedKing} && !${winningKing}`);
+    await click('2. Black: Qh4#');
+    await waitFor(`!__state().variation && ${matedKing} && ${winningKing}`);
+    console.log('PASS analysis mate animates only the losing king and keeps the recorded result intact');
+
+    await evaluate('__server=__mate(true); __login("222222222222222222222222"); __renderGame()');
+    await waitFor(`__state().isActive && __state().latestPly === 3 && ${shown('bq','d8')}`);
+    await evaluate('__sounds=[]; __moves=[]');
+    await clickMove('bq', 'd8', 'h4');
+    await waitFor(`__moves.length === 1 && ${matedKing} && ${winningKing}`);
+    assert.equal(await evaluate(`${checkedCell}.getAnimations().length`), 0);
+    assert.equal(await evaluate(resultOpen), false);
+    assert.deepEqual(await evaluate('__sounds'), ['/chess-sounds/game-end.mp3']);
+    await evaluate(`window.__mateAnimation = ${matedKing}.firstElementChild.getAnimations()[0]; __update(__mate())`);
+    await ply(4);
+    await evaluate('__moves[0].resolve({game:__mate(),gameStatus:"checkmate"})');
+    await waitFor('!__state().isMovePending && !__state().isActive');
+    assert.ok(await evaluate(`__mateAnimation && __mateAnimation === ${matedKing}.firstElementChild.getAnimations()[0]`));
+    assert.deepEqual(await evaluate('__sounds'), ['/chess-sounds/game-end.mp3']);
+    await waitFor(resultOpen);
+    console.log('PASS local mate skips the check pulse and keeps one animation and sound through socket and HTTP confirmation');
 
     await evaluate('__server=__fixture(2); __login(); __renderGame()');
     await waitFor('__state().gameId==="aaaaaaaaaaaaaaaaaaaaaaaa" && __state().isActive && document.querySelector("[data-chess-board]")'); await ply(2);
@@ -1046,6 +1093,13 @@ try {
 
     await click('Initial position'); await ply(0);
     await clickMove('wp','e2','e4'); await ply(1);
+    assert.equal(await evaluate('__state().variation'), null);
+    assert.equal(await active(), '1. White: e4');
+    await dragEnd(await dragStart('bp','e7','e5')); await ply(2);
+    assert.equal(await evaluate('__state().variation'), null);
+    assert.equal(await active(), '1. Black: e5');
+    await click('Initial position'); await ply(0);
+    await clickMove('wp','d2','d4'); await ply(1);
     assert.equal(await evaluate('__state().variation.rootPly'),0);
     assert.equal(await active(),null);
     await evaluate(`[...document.querySelectorAll('button')].find(el=>el.textContent==='Return to recorded position').click()`);
@@ -1068,6 +1122,10 @@ try {
     await evaluate(`document.querySelector('[class*="promotion"] img[alt="wn"]').closest('button').click()`);
     await ply(3);
     assert.ok(await evaluate(`Boolean(${shown('wn','a8')})`));
+    await clickMove('bk', 'h6', 'g6');
+    await dragEnd(await dragStart('bk', 'h6', 'g6'));
+    assert.equal(await evaluate('__state().variation.cursor'), 3);
+    assert.ok(await evaluate(`Boolean(${shown('bk','h6')})`));
     assert.equal(await active(),'1. Black: e5');
     assert.equal(await evaluate('__moves.length'),analysisRequests);
     await click('1. Black: e5'); await ply(2);
@@ -1150,6 +1208,21 @@ try {
     assert.ok(labelFits && cornerAligned, 'the h8 label fits on mobile with a centered icon and a badge at the corner');
 
     await command('Emulation.setDeviceMetricsOverride', { width: 1440, height: 1000, deviceScaleFactor: 1, mobile: false });
+    assert.ok(await evaluate(`(() => {
+        const result = ${matedKing};
+        const badge = result.querySelector('span').parentElement;
+        for (const animation of result.getAnimations({subtree:true})) {
+            animation.currentTime = animation.effect.getTiming().duration * .4;
+        }
+        const avatar = document.querySelector('section[class*="userCard"] img[alt$=" Avatar"]');
+        const a = avatar.getBoundingClientRect();
+        const b = badge.getBoundingClientRect();
+        // Board overlays normally ignore pointer events. Enable hit testing just for the overlap.
+        badge.style.pointerEvents = 'auto';
+        const stack = document.elementsFromPoint((a.left + b.right) / 2, (a.top + b.bottom) / 2);
+        badge.style.pointerEvents = '';
+        return stack.includes(badge) && stack.indexOf(badge) < stack.indexOf(avatar);
+    })()`), 'the checkmate badge paints above the player avatar');
     await verifyAnnotationStyle();
     await verifySquareHoverModes();
     await verifyAnnotationClearModes();

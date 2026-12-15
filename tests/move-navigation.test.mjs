@@ -369,6 +369,43 @@ test('sounds follow displayed transitions, suppress initial loads and background
     assert.equal(getGameSound(finished, { ...live, gameId: null }, id), null);
 });
 
+test('a rejected mating move rolls back the preview without ending the game', async t => {
+    setup(t, 0);
+    load(game(0, { pieces: parsePosition('7k/8/5KQ1/8/8/8/8/8 w - -').pieces }));
+    const before = useGameStore.getState();
+    const pending = deferred();
+    t.mock.method(globalThis, 'fetch', () => pending.promise);
+    const move = submitGameMove(id, 'history-g6', 'g7');
+    const preview = useGameStore.getState();
+    assert.equal(preview.previewMateWinner, 'white');
+    assert.equal(preview.isActive, true);
+    assert.equal(preview.gameStatus, 'playing');
+    assert.equal(preview.winnerSide, null);
+    assert.equal(getGameSound(preview, before, id), 'game-end');
+    pending.resolve(Response.json({ message: 'Illegal move' }, { status: 400 }));
+    await move;
+    const restored = useGameStore.getState();
+    assert.equal(restored.previewMateWinner, null);
+    assert.equal(restored.pieces, before.pieces);
+    assert.equal(restored.currentTurn, 'white');
+    assert.equal(getGameSound(restored, preview, id), null);
+});
+
+test('en passant as the only reply to a checking pawn prevents a false mate preview', async t => {
+    setup(t, 0);
+    const position = parsePosition('8/8/3ppp2/3pkp2/4pp2/2K5/3P4/8 w - -');
+    const check = applyAnalysisMove(position, 'history-d2', 'd4');
+    assert.equal(check.sound, 'move-check');
+    const { hasLegalMoves } = await server.ssrLoadModule('/src/pages/GamePage/components/ChessBoard/utils/lib/hasLegalMoves.ts');
+    assert.equal(hasLegalMoves({ ...check, lastMove: null, enPassant: null }), false);
+    assert.equal(hasLegalMoves(check), true);
+    load(game(0, { pieces: position.pieces }));
+    t.mock.method(globalThis, 'fetch', async () => Response.json({ game: game(1, { pieces: check.pieces }) }));
+    const move = submitGameMove(id, 'history-d2', 'd4');
+    assert.equal(useGameStore.getState().previewMateWinner, null);
+    await move;
+});
+
 test('rewinding a checkmate and jumping to its final position never replays the game-end sound', t => {
     setup(t, 0);
     const history = [
@@ -409,6 +446,39 @@ const localMove = (from, to, promotion) => {
     assert.ok(piece, `Expected a piece on ${from}`);
     return useGameStore.getState().moveInVariation(piece.id, to, promotion);
 };
+
+test('playing the recorded move follows history, including after rewinding a branch', t => {
+    setup(t);
+    load(game(3, { status: 'finished' }));
+    useGameStore.getState().selectPly(0);
+    assert.equal(localMove('e2', 'e4'), true);
+    assert.equal(useGameStore.getState().variation, null);
+    assert.equal(useGameStore.getState().selectedPly, 1);
+    assert.equal(localMove('c7', 'c5'), true);
+    assert.equal(localMove('g1', 'f3'), true);
+    assert.equal(useGameStore.getState().variation.rootPly, 1, 'Nf3 after c5 stays local');
+    useGameStore.getState().navigatePosition('previous');
+    useGameStore.getState().navigatePosition('previous');
+    assert.equal(localMove('e7', 'e5'), true);
+    assert.equal(useGameStore.getState().variation, null);
+    assert.equal(useGameStore.getState().selectedPly, 2);
+    assert.equal(localMove('g1', 'f3'), true);
+    assert.equal(useGameStore.getState().selectedPly, null);
+    assert.equal(useGameStore.getState().variation, null);
+});
+
+test('a different promotion on the same square creates a variation', t => {
+    setup(t);
+    const before = '8/P7/7k/8/8/8/8/4K3 w - -';
+    const after = 'Q7/8/7k/8/8/8/8/4K3 b - -';
+    load(game(3, { status: 'finished', positionHistory: [e4, before, after], pieces: parsePosition(after).pieces }));
+    useGameStore.getState().selectPly(2);
+    assert.equal(localMove('a7', 'a8', 'n'), true);
+    assert.equal(useGameStore.getState().variation.rootPly, 2);
+    useGameStore.getState().selectPly(2);
+    assert.equal(localMove('a7', 'a8', 'q'), true);
+    assert.equal(useGameStore.getState().variation, null);
+});
 
 test('local variation alternates both sides, pins its root and never changes or submits the recorded game', async t => {
     setup(t);
@@ -537,6 +607,29 @@ test('analysis cannot start on the live active board or during a pending server 
     useGameStore.setState({ isMovePending: true });
     assert.equal(localMove('c7', 'c5'), false);
     assert.equal(useGameStore.getState().variation, null);
+});
+
+test('analysis stops at the same material draws as live games', t => {
+    setup(t);
+    for (const [rank, allowed] of [['8', false], ['2B5', false], ['2n5', false],
+        ['2P5', true], ['2R5', true], ['2BN4', true]]) {
+        const fen = `7k/8/8/8/8/8/${rank}/4K3 w - -`;
+        load(game(2, { status: 'finished', pieces: parsePosition(fen).pieces, positionHistory: [e4, fen] }));
+        assert.equal(localMove('e1', 'f1'), allowed, fen);
+        useGameStore.getState().selectPly(2);
+    }
+});
+
+test('a capture can reach insufficient material and rewinding allows another continuation', t => {
+    setup(t);
+    const fen = '7k/8/8/8/8/3r4/2B5/4K3 w - -';
+    load(game(2, { status: 'finished', pieces: parsePosition(fen).pieces, positionHistory: [e4, fen] }));
+    assert.equal(localMove('c2', 'd3'), true);
+    assert.equal(localMove('h8', 'g8'), false);
+    assert.equal(getNavigationPly(useGameStore.getState()), 3);
+    useGameStore.getState().navigatePosition('previous');
+    assert.equal(localMove('c2', 'b3'), true);
+    assert.equal(localMove('h8', 'g7'), true);
 });
 
 test('analysis respects turns and rejects illegal moves, friendly captures, king captures and exposed kings', () => {

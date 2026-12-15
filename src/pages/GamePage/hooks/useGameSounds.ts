@@ -12,12 +12,13 @@ function liveMoveSound(meta: GameStore['moveMeta']): Exclude<SoundName, 'game-en
 
 export function getGameSound(state: GameStore, previous: GameStore, gameId?: string): SoundName | null {
     if (!gameId || state.gameId !== gameId || previous.gameId !== gameId) return null;
+    if (state.previewMateWinner && !previous.previewMateWinner) return 'game-end';
     const ply = getNavigationPly(state);
     const previousPly = getNavigationPly(previous);
     // Loading a finished game is silent. Live completion takes priority over the move sound.
     if (previous.isActive && !state.isActive && !state.variation && !previous.variation &&
         state.selectedPly === null && previous.selectedPly === null) {
-        return 'game-end';
+        return previous.previewMateWinner ? null : 'game-end';
     }
     if (ply === previousPly) return null;
     const transitionPly = ply < previousPly ? previousPly : ply;

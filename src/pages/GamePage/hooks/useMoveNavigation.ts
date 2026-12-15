@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { isCheckmate } from '../components/ChessBoard/utils/lib/hasLegalMoves';
 import { useGameStore } from '@/store/gameStore';
 import {
     describePositionTransition, getLastNavigationPly, getNavigationPly, getPositionAtPly, isArrowInput, type NavigationCommand,
@@ -35,6 +36,7 @@ export function useMoveNavigation(gameId?: string) {
     const state = { selectedPly, latestPly, navigationPositions, variation };
     const navigationPly = getNavigationPly(state);
     const position = variation || selectedPly !== null ? getPositionAtPly(state, navigationPly) : null;
+    const analysisMate = Boolean(variation && variation.cursor > variation.rootPly && position && isCheckmate(position));
     const recordedPosition = navigationPositions?.[navigationPly];
     const animationPieces = position?.pieces ?? (recordedPosition
         ? describePositionTransition(recordedPosition, { ...recordedPosition, pieces }).pieces : undefined);
@@ -46,6 +48,7 @@ export function useMoveNavigation(gameId?: string) {
         viewRevision,
         canNavigate: navigationPositions !== null,
         isVariation: variation !== null,
+        analysisMate,
         animationPieces,
         position,
         selectPly,

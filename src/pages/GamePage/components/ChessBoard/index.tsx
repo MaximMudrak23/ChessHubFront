@@ -19,6 +19,7 @@ type Props = {
     interactionKey: string;
     canInteract: boolean;
     analysisMode: boolean;
+    analysisMate: boolean;
     animationPieces?: PieceType[];
     perspective: Side;
     currentUserSide: Side | null;
@@ -91,7 +92,11 @@ function BoardPosition(props: Props) {
         clearOnClickOrMove ? clearAnnotations : undefined,
     );
 
-    const showResultAnimation = props.showBoardResult && isAnimatedGameResult(gameStatus);
+    const previewWinner = useGameStore(s => s.selectedPly === null ? s.previewMateWinner : null);
+    const mateWinner = props.analysisMate ? (props.currentTurn === 'white' ? 'black' : 'white') : previewWinner;
+    const reason = mateWinner ? 'checkmate' : gameStatus;
+    const winner = mateWinner ?? props.winnerSide;
+    const showResultAnimation = (props.showBoardResult || !!mateWinner) && isAnimatedGameResult(reason);
     const checkedSquare = isCheck && !showResultAnimation
         ? props.pieces.find(piece => piece.piece === (props.currentTurn === 'white' ? 'wk' : 'bk'))?.square
         : undefined;
@@ -258,11 +263,12 @@ function BoardPosition(props: Props) {
                 markedSquares={markedSquares}
                 onToggleSquare={toggleMarkedSquare}
             />
-            {showResultAnimation && props.winnerSide && (
+            {showResultAnimation && winner && (
                 <BoardResult
-                    key={gameStatus}
-                    reason={gameStatus}
-                    winnerSide={props.winnerSide}
+                    key={reason}
+                    reason={reason}
+                    winnerSide={winner}
+                    showWinner={!props.analysisMate}
                     pieces={props.pieces}
                     perspective={props.perspective}
                 />

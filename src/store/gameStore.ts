@@ -51,6 +51,7 @@ export type GameStore = {
     viewRevision: number;
     revision: number;
     isMovePending: boolean;
+    previewMateWinner: Side | null;
     moveError: string | null;
     players: Players | null;
     currentTurn: Side;
@@ -77,6 +78,10 @@ export type GameStore = {
     moveInVariation: (pieceID: string, targetSquare: Square, promotion?: PromotionPiece) => boolean;
 };
 
+function selectRecordedPly(state: GameStore, ply: number) {
+    return { selectedPly: ply === state.latestPly ? null : ply, variation: null, viewRevision: state.viewRevision + 1 };
+}
+
 export const useGameStore = create<GameStore>((set) => ({
     gameId: null,
     isActive: false,
@@ -88,6 +93,7 @@ export const useGameStore = create<GameStore>((set) => ({
     viewRevision: 0,
     revision: 0,
     isMovePending: false,
+    previewMateWinner: null,
     moveError: null,
     players: null,
     currentTurn: 'white',
@@ -126,6 +132,7 @@ export const useGameStore = create<GameStore>((set) => ({
                     ? state.selectedPly : null,
             revision: state.revision + 1,
             isMovePending: sameGame && state.isMovePending,
+            previewMateWinner: null,
             moveError: null,
             players: game.players,
             currentTurn: game.currentTurn,
@@ -149,7 +156,7 @@ export const useGameStore = create<GameStore>((set) => ({
     selectPly: (ply) => set(state => {
         if (!state.navigationPositions || !Number.isFinite(ply)) return state;
         const nextPly = Math.max(0, Math.min(state.latestPly, Math.trunc(ply)));
-        return { selectedPly: nextPly === state.latestPly ? null : nextPly, variation: null, viewRevision: state.viewRevision + 1 };
+        return selectRecordedPly(state, nextPly);
     }),
 
     navigatePosition: (command) => set(state => {
@@ -178,11 +185,19 @@ export const useGameStore = create<GameStore>((set) => ({
             if (!piece) return state;
             const next = applyAnalysisMove(position, piece.id, targetSquare, promotion);
             if (!next) return state;
+            moved = true;
             const existing = state.variation;
+            // After a deviation the same move can occur in a different position.
+            const recorded = state.navigationPositions?.[cursor + 1];
+            if ((!existing || cursor <= existing.rootPly) && recorded?.lastMove?.from === piece.square &&
+                recorded.lastMove.to === targetSquare &&
+                (!promotion || recorded.pieces.some(p => p.square === targetSquare && p.piece[1] === promotion))) {
+                return selectRecordedPly(state, cursor + 1);
+            }
+
             const continueVariation = existing && cursor >= existing.rootPly;
             const rootPly = continueVariation ? existing.rootPly : cursor;
             const positions = continueVariation ? existing.positions.slice(0, cursor - rootPly + 1) : [position];
-            moved = true;
             return {
                 selectedPly: rootPly,
                 variation: { rootPly, positions: [...positions, next], cursor: cursor + 1 },
@@ -203,6 +218,7 @@ export const useGameStore = create<GameStore>((set) => ({
         viewRevision: state.viewRevision + 1,
         revision: state.revision + 1,
         isMovePending: false,
+        previewMateWinner: null,
         moveError: null,
         players: null,
         currentTurn: 'white',

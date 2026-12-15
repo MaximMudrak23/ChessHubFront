@@ -47,7 +47,7 @@ export default function GamePage() {
     const displayedPieces = navigation.position?.pieces ?? pieces;
     const analysisMode = navigation.canNavigate && (!isActive || navigation.position !== null);
     const canInteract = analysisMode
-        ? canAnalyze
+        ? canAnalyze && !navigation.analysisMate
         : !isMovePending && isActive && gameStatus === 'playing' &&
             currentUserSide !== null && (currentUserSide === currentTurn || premoveMode === 'off');
     // Keep a held piece selected across the opponent's move, up to our next turn.
@@ -62,6 +62,7 @@ export default function GamePage() {
                 interactionKey={`${navigation.viewRevision}:${interactionPly}:${interactionTurn}:${canInteract}:${analysisMode}`}
                 canInteract={canInteract}
                 analysisMode={analysisMode}
+                analysisMate={navigation.analysisMate}
                 currentUserSide={currentUserSide}
                 perspective={perspective}
                 currentTurn={displayTurn}

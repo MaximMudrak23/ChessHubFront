@@ -17,15 +17,17 @@ const outcomes = {
 type Props = {
     reason: AnimatedGameResult;
     winnerSide: Side;
+    showWinner: boolean;
     pieces: PieceType[];
     perspective: Side;
 };
 
-export default function BoardResult({ reason, winnerSide, pieces, perspective }: Props) {
+export default function BoardResult({ reason, winnerSide, showWinner, pieces, perspective }: Props) {
     return (
-        <div className={s.result} style={{ '--result-duration': `${boardResultAnimationMs}ms` } as CSSProperties}>
+        <div className={s.result} data-reason={reason} style={{ '--result-duration': `${boardResultAnimationMs}ms` } as CSSProperties}>
             {pieces.filter(piece => piece.piece[1] === 'k').map(king => {
                 const side = getPieceSide(king);
+                if (!showWinner && side === winnerSide) return null;
                 const outcome = side === winnerSide ? 'winner' : reason;
                 const { label, icon } = outcomes[outcome];
                 const { top, left } = squareToPosition(king.square, perspective);
