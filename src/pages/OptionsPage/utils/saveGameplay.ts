@@ -1,6 +1,6 @@
 import { updateGameplay } from '@/api/userApi';
 import { getSocketSessionVersion } from '@/socket/socket';
-import { selectAnnotationClearMode, selectAnnotationStyle, selectSquareHoverMode } from '@/store/gameplayPreferencesStore';
+import { selectAnnotationClearMode, selectAnnotationStyle, selectPremoveMode, selectSquareHoverMode } from '@/store/gameplayPreferencesStore';
 import { selectPieceDisplayMode, useUserStore } from '@/store/userStore';
 import type { GameplaySettings } from '@/types/user.types';
 
@@ -9,6 +9,7 @@ const selectors = {
     pieceDisplayMode: selectPieceDisplayMode,
     annotationClearMode: selectAnnotationClearMode,
     annotationStyle: selectAnnotationStyle,
+    premoveMode: selectPremoveMode,
     squareHoverMode: selectSquareHoverMode,
 };
 

@@ -660,3 +660,83 @@ for (const [fen, from, to, promotion, expected, absent] of [
         assert.equal(useGameStore.getState().pieces, before.pieces);
     });
 }
+
+test('premove previews handle conditional pawn captures, castling and promotion without editing the live board', async () => {
+    const { canPremove, previewPremoves } = await server.ssrLoadModule('/src/pages/GamePage/utils/premoves.ts');
+    const board = [
+        { id: 'k', piece: 'wk', square: 'e1' }, { id: 'r', piece: 'wr', square: 'h1' },
+        { id: 'p', piece: 'wp', square: 'e5' }, { id: 'a', piece: 'wp', square: 'a7' },
+    ];
+    const before = structuredClone(board);
+    assert.ok(canPremove(board[2], board, 'd6'));
+    assert.equal(canPremove(board[2], board, 'd4'), false);
+    assert.ok(canPremove(board[0], board, 'g1'));
+    const preview = previewPremoves(board, [
+        { pieceID: 'k', from: 'e1', targetSquare: 'g1' },
+        { pieceID: 'a', from: 'a7', targetSquare: 'a8', promotion: 'n' },
+        { pieceID: 'a', from: 'a8', targetSquare: 'b6' },
+    ]);
+    assert.deepEqual(board, before);
+    assert.deepEqual(preview.map(p => p.piece + p.square), ['wkg1', 'wrf1', 'wpe5', 'wnb6']);
+});
+
+test('executed premoves sound like regular moves for everyone without replaying on duplicate snapshots', t => {
+    setup(t, 1);
+    const plan = { pieceID: 'server-g1', from: 'g1', targetSquare: 'f3' };
+    const position = game(3, { lastMove: { piece: 'wn', from: 'g1', to: 'f3' } });
+    position.pieces.find(p => p.square === 'f3').id = plan.pieceID;
+    const spectator = useGameStore.getState();
+    useGameStore.setState({ premoves: [plan] });
+    const waiting = useGameStore.getState();
+    load(position);
+    const played = useGameStore.getState();
+    assert.equal(getGameSound(played, waiting, id), 'move-self');
+    for (const [flag, sound] of [['isCastling', 'castle'], ['isCapture', 'capture'], ['isPromotion', 'promote'], ['isCheck', 'move-check']]) {
+        const special = { ...played, navigationPositions: null, moveMeta: { [flag]: true } };
+        assert.equal(getGameSound(special, waiting, id), sound);
+    }
+    assert.equal(getGameSound(played, spectator, id), 'move-self');
+    load(position);
+    assert.equal(getGameSound(useGameStore.getState(), played, id), null);
+    load(game(1));
+    useGameStore.setState({ premoves: [plan, { ...plan, from: 'f3', targetSquare: 'g5' }] });
+    load(game(2));
+    assert.deepEqual(useGameStore.getState().premoves, []);
+    assert.notEqual(getGameSound(useGameStore.getState(), waiting, id), 'premove');
+});
+
+test('premove dots distinguish empty pawn diagonals from captures and conditional en passant', async () => {
+    const { premoveHint } = await server.ssrLoadModule('/src/pages/GamePage/utils/premoves.ts');
+    const { getAvailableMoves } = await server.ssrLoadModule('/src/pages/GamePage/components/ChessBoard/utils/lib/getAvaibleMoves.ts');
+    const pawn = { id: 'p', piece: 'wp', square: 'e5' };
+    const enemy = { id: 'b', piece: 'bp', square: 'd7' };
+    const board = [pawn, enemy];
+    const hints = getAvailableMoves(pawn, board, null, square => premoveHint(pawn, board, square));
+    assert.deepEqual(Object.fromEntries(hints.map(h => [h.square, h.type])), { d6: 'capture', e6: 'move', f6: 'move' });
+    assert.equal(premoveHint(pawn, [...board, { piece: 'br', square: 'd5' }], 'd6'), 'move');
+    assert.equal(premoveHint(pawn, [...board, { piece: 'br', square: 'e6' }], 'e6'), 'move');
+    assert.equal(premoveHint(pawn, [...board, { piece: 'br', square: 'f6' }], 'f6'), 'capture');
+    assert.equal(premoveHint(pawn, [...board, { piece: 'wr', square: 'f6' }], 'f6'), 'capture');
+    assert.equal(premoveHint(pawn, [...board, { piece: 'wr', square: 'e6' }], 'e6'), false);
+    const black = { id: 'b', piece: 'bp', square: 'd4' };
+    assert.equal(premoveHint(black, [black, { piece: 'wp', square: 'c2' }], 'c3'), 'capture');
+    assert.equal(premoveHint(black, [black], 'e3'), 'move');
+    const moved = [pawn, { ...enemy, square: 'd5' }];
+    const live = getAvailableMoves(pawn, moved, { piece: 'bp', from: 'd7', to: 'd5' });
+    assert.equal(live.find(h => h.square === 'd6').type, 'capture');
+    assert.equal(live.some(h => h.square === 'f6'), false);
+});
+
+test('a friendly target can be recaptured by premove but still blocks the path beyond it', async () => {
+    const { premoveHint, previewPremoves } = await server.ssrLoadModule('/src/pages/GamePage/utils/premoves.ts');
+    const rook = { id: 'r', piece: 'wr', square: 'd1' };
+    const board = [rook, { id: 'n', piece: 'wn', square: 'd3' }, { id: 'b', piece: 'bb', square: 'a1' }];
+    assert.equal(premoveHint(rook, board, 'd2'), 'move');
+    assert.equal(premoveHint(rook, board, 'd3'), 'capture');
+    assert.equal(premoveHint(rook, board, 'd4'), false);
+    assert.equal(premoveHint(rook, board, 'a1'), 'capture');
+    assert.equal(premoveHint(rook, board, 'd1'), false);
+    const preview = previewPremoves(board, [{ pieceID: 'r', from: 'd1', targetSquare: 'd3' }]);
+    assert.deepEqual(preview.filter(p => p.square === 'd3').map(p => p.id), ['r']);
+    assert.equal(board[1].square, 'd3');
+});

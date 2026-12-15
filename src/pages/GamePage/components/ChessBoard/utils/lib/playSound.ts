@@ -6,6 +6,7 @@ export type SoundName =
     | 'illegal'
     | 'move-check'
     | 'move-self'
+    | 'premove'
     | 'promote';
 
 let lastStartedGameId: string | null = null;

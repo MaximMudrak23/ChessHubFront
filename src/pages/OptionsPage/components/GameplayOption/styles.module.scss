@@ -26,6 +26,55 @@
     }
 }
 
+.premoves {
+    position: relative;
+
+    legend:has(.hint_icon:hover, .hint_icon:focus-visible) + .option_hint {
+        visibility: visible;
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.hint_icon {
+    width: 17px;
+    height: 17px;
+    margin-left: 8px;
+    vertical-align: 2px;
+    border: 0;
+    border-radius: 50%;
+    background: rgba(#fff, 0.8);
+    color: #272623;
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 1;
+    cursor: default;
+
+    &::before { content: '!'; }
+}
+
+.option_hint {
+    position: absolute;
+    z-index: 2;
+    top: 4px;
+    left: 0;
+    width: min(17rem, 100%);
+    padding: 10px 14px;
+    border: 1px solid rgba(#fff, 0.12);
+    border-radius: 8px;
+    background: #353330;
+    box-shadow: 0 4px 14px rgba(#000, 0.3);
+    font-size: 0.875rem;
+    pointer-events: none;
+    visibility: hidden;
+    opacity: 0;
+    transform: translateY(-5px);
+
+    @media (prefers-reduced-motion: no-preference) {
+        transition: opacity 120ms ease-out, transform 120ms ease-out, visibility 120ms;
+    }
+}
+
 .save_status, .save_error {
     margin-top: 12px;
     font-size: 0.95rem;

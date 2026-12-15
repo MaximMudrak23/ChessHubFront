@@ -5,17 +5,22 @@ import { useUserStore } from '@/store/userStore';
 import { mapServerGameToClientGame } from '@/utils/mapServerGameToClientGame';
 import type { PromotionPiece, Square } from '../components/ChessBoard/utils/types/chess.types';
 
+import type { Side } from './types/game.types';
 import { applyAnalysisMove } from './analysisVariation';
 import { CASTLING_ROOK_RIGHTS } from './moveNavigation';
 
 let submissionNumber = 0;
 
-export function canPlayCurrentPosition(gameId: string | null): boolean {
+export function canSelectLivePiece(gameId: string | null, side: Side): boolean {
     const game = useGameStore.getState();
     const { user, token } = useUserStore.getState();
     return Boolean(gameId && game.gameId === gameId && game.isActive && game.gameStatus === 'playing' &&
         game.selectedPly === null && !game.variation && !game.isMovePending && token && user &&
-        game.players?.[game.currentTurn].userId === String(user.id));
+        game.players?.[side].userId === String(user.id));
+}
+
+export function canPlayCurrentPosition(gameId: string | null): boolean {
+    return canSelectLivePiece(gameId, useGameStore.getState().currentTurn);
 }
 
 export async function submitGameMove(

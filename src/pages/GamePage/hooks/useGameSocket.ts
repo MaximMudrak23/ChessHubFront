@@ -17,6 +17,10 @@ export function useGameSocket(gameId?: string) {
     useEffect(() => {
         if (!gameId || !isObjectId(gameId)) return;
         const session = getSocketSessionVersion();
+        function resetPremoves() {
+            if (useGameStore.getState().gameId === gameId) useGameStore.setState({ premoves: [] });
+        }
+        socket.on('disconnect', resetPremoves);
         const unsubscribe = subscribeToSocketState<ServerGame>({
             event: 'game:update',
             join: () => { socket.emit('game:join', gameId); },
@@ -31,6 +35,8 @@ export function useGameSocket(gameId?: string) {
         });
 
         return () => {
+            socket.off('disconnect', resetPremoves);
+            resetPremoves();
             unsubscribe();
             const game = useGameStore.getState();
             const isParticipant = game.players && Object.values(game.players).some(player => player.userId === userId);

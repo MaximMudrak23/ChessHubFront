@@ -12,6 +12,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useGameStore } from '@/store/gameStore';
 import { selectAnnotationClearMode, selectAnnotationStyle, selectSquareHoverMode } from '@/store/gameplayPreferencesStore';
 import { useUserStore } from '@/store/userStore';
+import { cancelPremoves } from '../../utils/queuePremove';
 import { isAnimatedGameResult, useGameResult } from '../../hooks/useGameResult';
 
 type Props = {
@@ -67,6 +68,9 @@ function BoardPosition(props: Props) {
     }, []);
 
     const {
+        displayedPieces,
+        premoving,
+        premoves,
         selectedPieceID,
         selectPiece,
         movePiece,
@@ -204,6 +208,14 @@ function BoardPosition(props: Props) {
             data-chess-board
             className={s.board_position}
             ref={boardRef}
+            onPointerDownCapture={event => {
+                if (event.button !== 2 || props.analysisMode || (!premoves.length && !(premoving && pendingPromotion))) return;
+                event.preventDefault();
+                event.stopPropagation();
+                cancelPremoves();
+                clearSelection();
+                cancelPromotion();
+            }}
             onMouseMove={handleBoardMouseMove}
             onMouseLeave={handleBoardMouseLeave}
         >
@@ -212,14 +224,17 @@ function BoardPosition(props: Props) {
                 selectedPieceID={selectedPieceID}
                 availableMoves={availableMoves}
                 lastMove={props.lastMove}
-                markedSquares={annotationStyle === 'chess-com' ? markedSquares : []}
+                markedSquares={[
+                    ...(annotationStyle === 'chess-com' ? markedSquares : []),
+                    ...(premoving ? premoves.map(move => move.targetSquare) : []),
+                ]}
                 checkedSquare={checkedSquare}
-                pieces={props.pieces}
+                pieces={displayedPieces}
                 onSquareClick={handleSquareClick}
                 hoveredSquare={showHoverOutline ? hoveredSquare : null}
             />
             <ChessPieces
-                pieces={props.pieces}
+                pieces={displayedPieces}
                 perspective={props.perspective}
                 selectedPieceID={selectedPieceID}
                 selectPiece={selectPiece}
@@ -228,7 +243,9 @@ function BoardPosition(props: Props) {
                 hoveredSquareRef={hoveredSquareRef}
                 onDragChange={setIsDraggingPiece}
                 currentUserSide={props.analysisMode ? props.currentTurn : props.currentUserSide}
-                canInteract={props.canInteract}
+                canInteract={props.canInteract || premoving}
+                premoveTargets={premoving ? availableMoves : []}
+                previewingPremoves={premoving && premoves.length > 0}
                 animationPieces={props.animationPieces}
                 interactionKey={props.interactionKey}
             />

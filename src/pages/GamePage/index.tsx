@@ -2,11 +2,13 @@ import s from './styles.module.scss'
 import ChessBoard from './components/ChessBoard'
 import SidePanel from './components/SidePanel'
 import { selectPieceDisplayMode, useUserStore } from '@/store/userStore'
+import { selectPremoveMode } from '@/store/gameplayPreferencesStore'
 import { useGameStore } from '@/store/gameStore'
 import { useLocation, useParams } from 'react-router-dom';
 import { useLoadGame } from './components/ChessBoard/hooks/useLoadGame'
 import { useGameSounds } from './hooks/useGameSounds'
 import { useMoveNavigation } from './hooks/useMoveNavigation'
+import { canAnalyzePosition } from './utils/moveNavigation'
 import { getMissingPieces } from './utils/capturedPieces'
 
 export default function GamePage() {
@@ -15,6 +17,7 @@ export default function GamePage() {
 
     const user = useUserStore(s => s.user);
     const pieceDisplayMode = useUserStore(selectPieceDisplayMode);
+    const premoveMode = useUserStore(selectPremoveMode);
     const players = useGameStore(s => s.players);
     const currentTurn = useGameStore(s => s.currentTurn);
     const moves = useGameStore(s => s.moves);
@@ -25,6 +28,7 @@ export default function GamePage() {
     const isActive = useGameStore(s => s.isActive);
     const clock = useGameStore(s => s.clock);
     const gameStatus = useGameStore(s => s.gameStatus);
+    const canAnalyze = useGameStore(canAnalyzePosition);
     const isMovePending = useGameStore(s => s.isMovePending);
     
     const isLoaded = useLoadGame(id);
@@ -42,14 +46,20 @@ export default function GamePage() {
     const displayTurn = navigation.position?.currentTurn ?? currentTurn;
     const displayedPieces = navigation.position?.pieces ?? pieces;
     const analysisMode = navigation.canNavigate && (!isActive || navigation.position !== null);
-    const canInteract = !isMovePending && (analysisMode || (isActive && gameStatus === 'playing' &&
-        currentUserSide !== null && currentUserSide === currentTurn));
+    const canInteract = analysisMode
+        ? canAnalyze
+        : !isMovePending && isActive && gameStatus === 'playing' &&
+            currentUserSide !== null && (currentUserSide === currentTurn || premoveMode === 'off');
+    // Keep a held piece selected across the opponent's move, up to our next turn.
+    const preparing = canInteract && !analysisMode && currentUserSide !== currentTurn;
+    const interactionPly = navigation.navigationPly + (preparing ? 1 : 0);
+    const interactionTurn = preparing ? currentUserSide : displayTurn;
 
     return (
         <section className={s.game_page}>
             <ChessBoard
                 key={gameId}
-                interactionKey={`${navigation.viewRevision}:${navigation.navigationPly}:${displayTurn}:${canInteract}:${analysisMode}`}
+                interactionKey={`${navigation.viewRevision}:${interactionPly}:${interactionTurn}:${canInteract}:${analysisMode}`}
                 canInteract={canInteract}
                 analysisMode={analysisMode}
                 currentUserSide={currentUserSide}

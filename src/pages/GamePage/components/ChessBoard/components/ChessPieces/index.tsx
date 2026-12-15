@@ -11,6 +11,8 @@ import { getAppearance } from '@/utils/getAppearance';
 
 type Props = {
     canInteract: boolean;
+    previewingPremoves: boolean;
+    premoveTargets: { square: Square }[];
     animationPieces?: PieceType[];
     interactionKey: string;
     pieces: PieceType[];
@@ -60,7 +62,11 @@ export default function ChessPieces(props: Props) {
             return;
         }
 
-        props.selectPiece(id, wasSelectedOnMouseDownRef.current);
+        if (props.premoveTargets.some(move => move.square === square)) {
+            props.movePiece(square);
+        } else {
+            props.selectPiece(id, wasSelectedOnMouseDownRef.current);
+        }
         wasSelectedOnMouseDownRef.current = false;
     }
 
@@ -74,8 +80,11 @@ export default function ChessPieces(props: Props) {
         if (!props.canInteract) return;
         cancelDragRef.current?.();
 
+        suppressClickRef.current = false;
         wasSelectedOnMouseDownRef.current = props.selectedPieceID === id;
-        props.selectPiece(id);
+        // Clicking an ally can plan a recapture. Dragging it still starts a new move.
+        const deferSelection = props.premoveTargets.some(move => move.square === fromSquare);
+        if (!deferSelection) props.selectPiece(id);
 
         const img = e.currentTarget;
 
@@ -112,6 +121,7 @@ export default function ChessPieces(props: Props) {
 
             if (!isDragging && (Math.abs(mouseDx) > 3 || Math.abs(mouseDy) > 3)) {
                 isDragging = true;
+                if (deferSelection) props.selectPiece(id);
                 props.onDragChange(true);
             }
 
@@ -150,6 +160,8 @@ export default function ChessPieces(props: Props) {
             
             if (isDragging) {
                 suppressClickRef.current = true;
+                // The dragged image can move out from under the pointer before click fires.
+                setTimeout(() => { suppressClickRef.current = false; }, 0);
             }
             
             if (isDragging && targetSquare && targetSquare !== fromSquare) {
@@ -185,7 +197,7 @@ export default function ChessPieces(props: Props) {
                         className={clsx(
                             s.piece,
                             !props.canInteract && s.readOnly,
-                            noTransitionID === id && s.noTransition
+                            (noTransitionID === id || (props.previewingPremoves && side === props.currentUserSide)) && s.noTransition
                         )}
                         style={{
                             width: `${cellSize}%`,

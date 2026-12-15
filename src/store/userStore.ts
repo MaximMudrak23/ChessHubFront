@@ -43,15 +43,16 @@ export const useUserStore = create<UserStore>(set => ({
     setUser: (user) => set(state => {
         if (!state.user || state.user.id !== user.id) return state;
 
-        const { role, pieceDisplayMode, annotationClearMode, annotationStyle, squareHoverMode } = state.user;
+        const { role, pieceDisplayMode, annotationClearMode, annotationStyle, squareHoverMode, premoveMode } = state.user;
         // A response from a different profile update may predate a gameplay save.
         if (user.role === role && user.pieceDisplayMode === pieceDisplayMode &&
             user.annotationClearMode === annotationClearMode && user.annotationStyle === annotationStyle &&
-            user.squareHoverMode === squareHoverMode) return { user };
-        const nextUser: User = { ...user, role, pieceDisplayMode, annotationClearMode, annotationStyle, squareHoverMode };
+            user.squareHoverMode === squareHoverMode && user.premoveMode === premoveMode) return { user };
+        const nextUser: User = { ...user, role, pieceDisplayMode, annotationClearMode, annotationStyle, squareHoverMode, premoveMode };
         if (pieceDisplayMode === undefined) delete nextUser.pieceDisplayMode;
         if (annotationClearMode === undefined) delete nextUser.annotationClearMode;
         if (annotationStyle === undefined) delete nextUser.annotationStyle;
+        if (premoveMode === undefined) delete nextUser.premoveMode;
         if (squareHoverMode === undefined) delete nextUser.squareHoverMode;
         return { user: nextUser };
     }),

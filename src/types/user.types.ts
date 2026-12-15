@@ -8,6 +8,7 @@ export type MenuBackground = keyof typeof BACKGROUNDS;
 export type PieceDisplayMode = 'missing-pieces' | 'net-difference';
 export type AnnotationClearMode = 'outside-click' | 'clicks-and-moves';
 export type AnnotationStyle = 'chess-com' | 'lichess';
+export type PremoveMode = 'off' | 'single' | 'unlimited';
 export type SquareHoverMode = 'always' | 'while-dragging' | 'off';
 export type UserRole = 'user' | 'admin';
 export type ProfileBackground = {
@@ -44,12 +45,13 @@ export type User = {
     pieceDisplayMode?: PieceDisplayMode;
     annotationClearMode?: AnnotationClearMode;
     annotationStyle?: AnnotationStyle;
+    premoveMode?: PremoveMode;
     squareHoverMode?: SquareHoverMode;
 }
 
 export type AppearanceSettings = Pick<User, 'boardTheme' | 'pieceSet' | 'menuBackground'>;
 export type GameplaySettings = Required<Pick<User,
-    'pieceDisplayMode' | 'annotationClearMode' | 'annotationStyle' | 'squareHoverMode'
+    'pieceDisplayMode' | 'annotationClearMode' | 'annotationStyle' | 'squareHoverMode' | 'premoveMode'
 >>;
 
 export type AuthResponse = {

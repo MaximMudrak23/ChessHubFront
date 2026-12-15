@@ -5,7 +5,11 @@ import { getPieceSide, getPieceById } from "../utils/lib/getPiece";
 import { getAvailableMoves } from "../utils/lib/getAvaibleMoves";
 import { playSound } from "../utils/lib/playSound";
 
-import { canPlayCurrentPosition, submitGameMove } from '../../../utils/submitGameMove';
+import { useUserStore } from '@/store/userStore';
+import { selectPremoveMode } from '@/store/gameplayPreferencesStore';
+import { canPremove, premoveHint, previewPremoves } from '../../../utils/premoves';
+import { canQueuePremove, queuePremove } from '../../../utils/queuePremove';
+import { canPlayCurrentPosition, canSelectLivePiece, submitGameMove } from '../../../utils/submitGameMove';
 import { useGameStore } from '@/store/gameStore';
 import { isKingInCheck } from '../utils/lib/isKingInCheck';
 import { canMovePiece } from '../utils/lib/canMovePiece';
@@ -35,6 +39,14 @@ export default function useChessBoard(
     useState<PendingPromotion | null>(null);
     const gameId = useGameStore(s => s.gameId);
     const gameStatus = useGameStore(s => s.gameStatus);
+    const mode = useUserStore(selectPremoveMode);
+    const premoves = useGameStore(s => s.premoves);
+    const premoving = !analysisMode && currentUserSide !== null && currentUserSide !== currentTurn &&
+        mode !== 'off' && canQueuePremove(gameId);
+    const displayedPieces = useMemo(() => premoving ? previewPremoves(pieces, premoves) : pieces,
+        [pieces, premoves, premoving]);
+    // Replacing a single premove always starts from the actual board.
+    const planningPieces = mode === 'single' ? pieces : displayedPieces;
     const viewRevision = useGameStore(s => s.viewRevision);
     const [previousInteractionKey, setPreviousInteractionKey] = useState(interactionKey);
     if (previousInteractionKey !== interactionKey) {
@@ -58,7 +70,10 @@ export default function useChessBoard(
     function canInteractNow() {
         const state = useGameStore.getState();
         if (state.gameId !== gameId || state.viewRevision !== viewRevision) return false;
-        return analysisMode ? canAnalyzePosition(state) : canPlayCurrentPosition(gameId);
+        if (analysisMode) return canAnalyzePosition(state);
+        if (mode === 'off' && currentUserSide) return canSelectLivePiece(gameId, currentUserSide);
+        if (premoving) return state.premoves === premoves && canQueuePremove(gameId);
+        return canPlayCurrentPosition(gameId);
     }
 
     function getAnalysisBoard() {
@@ -70,7 +85,7 @@ export default function useChessBoard(
     function selectPiece(pieceID: string, toggle = false) {
         if (activeRef.current !== interaction || pendingPromotion || !canInteractNow()) return;
 
-        const targetPiece = getPieceById(pieces, pieceID);
+        const targetPiece = getPieceById(displayedPieces, pieceID);
         if (!targetPiece) return;
 
         const targetSide = getPieceSide(targetPiece);
@@ -92,32 +107,35 @@ export default function useChessBoard(
         if (activeRef.current !== interaction || !canInteractNow() || !gameId || !pieceID) return false;
         if (pendingPromotion && !promotion) return false;
         const analysisBoard = analysisMode ? getAnalysisBoard() : null;
-        const { pieces, currentTurn, lastMove } = analysisBoard ?? useGameStore.getState();
+        const board = analysisBoard ?? useGameStore.getState();
+        const pieces = premoving ? planningPieces : board.pieces;
+        const { currentTurn, lastMove } = board;
 
         const selectedPiece = getPieceById(pieces, pieceID);
         if (!selectedPiece) return false;
 
-        if (getPieceSide(selectedPiece) !== currentTurn || (!analysisMode && getPieceSide(selectedPiece) !== currentUserSide)) {
+        const selectedSide = getPieceSide(selectedPiece);
+        if ((!premoving && selectedSide !== currentTurn) || (!analysisMode && selectedSide !== currentUserSide)) {
             playSound('illegal');
             return false;
         }
 
         const targetPiece = pieces.find(p => p.square === targetSquare);
 
-        if (targetPiece && getPieceSide(targetPiece) === getPieceSide(selectedPiece)) {
+        if (!premoving && targetPiece && getPieceSide(targetPiece) === selectedSide) {
             playSound('illegal');
             return false;
         }
 
-        const allowed = analysisBoard
-            ? applyAnalysisMove(analysisBoard, pieceID, targetSquare, promotion ?? analysisPromotion(selectedPiece, targetSquare))
-            : canMovePiece(selectedPiece, pieces, targetSquare, lastMove) && isMoveSafe(selectedPiece, pieces, targetSquare);
+        const allowed = premoving
+            ? canPremove(selectedPiece, pieces, targetSquare)
+            : analysisBoard
+                ? applyAnalysisMove(analysisBoard, pieceID, targetSquare, promotion ?? analysisPromotion(selectedPiece, targetSquare))
+                : canMovePiece(selectedPiece, pieces, targetSquare, lastMove) && isMoveSafe(selectedPiece, pieces, targetSquare);
         if (!allowed) {
             playSound('illegal');
             return false;
         }
-
-        const selectedSide = getPieceSide(selectedPiece);
 
         const isPromotion =
             selectedPiece.piece[1] === 'p' &&
@@ -138,6 +156,7 @@ export default function useChessBoard(
         }
 
         setSelectedPieceID(null);
+        if (premoving) return queuePremove(gameId, { pieceID, from: selectedPiece.square, targetSquare, promotion });
         if (analysisMode) return useGameStore.getState().moveInVariation(pieceID, targetSquare, promotion);
 
         void submitGameMove(gameId, pieceID, targetSquare, promotion);
@@ -164,18 +183,24 @@ export default function useChessBoard(
         }
     }
 
-    const selectedPiece = selectedPieceID ? getPieceById(pieces, selectedPieceID) : null;
+    const selectedPiece = selectedPieceID ? getPieceById(planningPieces, selectedPieceID) : null;
 
     const analysisBoard = analysisMode ? getAnalysisBoard() : null;
+    const hintLastMove = !analysisMode && currentUserSide !== currentTurn ? null : lastMove;
     const availableMoves = selectedPiece && canInteractNow()
-        ? getAvailableMoves(selectedPiece, pieces, lastMove, analysisBoard
-            ? square => Boolean(applyAnalysisMove(analysisBoard, selectedPiece.id, square, analysisPromotion(selectedPiece, square)))
-            : undefined)
+        ? getAvailableMoves(selectedPiece, planningPieces, hintLastMove, premoving
+            ? square => premoveHint(selectedPiece, planningPieces, square)
+            : analysisBoard
+                ? square => Boolean(applyAnalysisMove(analysisBoard, selectedPiece.id, square, analysisPromotion(selectedPiece, square)))
+                : undefined)
         : [];
     
     const isCheck = isKingInCheck(pieces, currentTurn);
 
     return {
+        displayedPieces,
+        premoving,
+        premoves,
         selectedPieceID,
         selectPiece,
         movePiece,

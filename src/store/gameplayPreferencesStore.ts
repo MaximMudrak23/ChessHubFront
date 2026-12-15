@@ -1,4 +1,4 @@
-import type { AnnotationClearMode, AnnotationStyle, GameplaySettings, SquareHoverMode, User } from '@/types/user.types';
+import type { AnnotationClearMode, AnnotationStyle, GameplaySettings, PremoveMode, SquareHoverMode, User } from '@/types/user.types';
 
 export type GameplayPreferencesState = {
     pendingGameplay: Partial<GameplaySettings>;
@@ -18,4 +18,9 @@ export function selectAnnotationStyle(state: GameplayPreferencesState & { user: 
 export function selectSquareHoverMode(state: GameplayPreferencesState & { user: User | null }): SquareHoverMode {
     const mode = state.pendingGameplay.squareHoverMode ?? state.user?.squareHoverMode;
     return mode === 'while-dragging' || mode === 'off' ? mode : 'always';
+}
+
+export function selectPremoveMode(state: GameplayPreferencesState & { user: User | null }): PremoveMode {
+    const mode = state.pendingGameplay.premoveMode ?? state.user?.premoveMode;
+    return mode === 'off' || mode === 'unlimited' ? mode : 'single';
 }

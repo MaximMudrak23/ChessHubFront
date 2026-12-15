@@ -8,7 +8,7 @@ export function getAvailableMoves(
     piece: PieceType,
     pieces: PieceType[],
     lastMove?: { piece: string; from: Square; to: Square } | null,
-    validateMove?: (square: Square) => boolean,
+    validateMove?: (square: Square) => boolean | 'move' | 'capture',
 ) {
     const moves: { square: Square; type: 'move' | 'capture' }[] = [];
     const pieceSide = getPieceSide(piece);
@@ -18,7 +18,12 @@ export function getAvailableMoves(
             const square = coordsToSquare(row, col);
 
             if (validateMove) {
-                if (!validateMove(square)) continue;
+                const hint = validateMove(square);
+                if (!hint) continue;
+                if (typeof hint === 'string') {
+                    moves.push({ square, type: hint });
+                    continue;
+                }
             } else {
                 if (!canMovePiece(piece, pieces, square, lastMove)) continue;
                 if (!isMoveSafe(piece, pieces, square)) continue;

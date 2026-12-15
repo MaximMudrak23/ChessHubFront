@@ -6,6 +6,7 @@ import {
     canAnalyzePosition, countPlies, getLastNavigationPly, getNavigationPly, getNavigationPositions, getPositionAtPly,
     type BoardPosition, type NavigationCommand, type Variation,
 } from '@/pages/GamePage/utils/moveNavigation';
+import { playedPremove, type Premove } from '@/pages/GamePage/utils/premoves';
 import { applyAnalysisMove } from '@/pages/GamePage/utils/analysisVariation';
 
 type MoveMeta = {
@@ -44,6 +45,7 @@ export type GameStore = {
     // null follows the latest position; a number pins a historical half-move.
     selectedPly: number | null;
     latestPly: number;
+    premoves: Premove[];
     navigationPositions: BoardPosition[] | null;
     variation: Variation | null;
     viewRevision: number;
@@ -80,6 +82,7 @@ export const useGameStore = create<GameStore>((set) => ({
     isActive: false,
     selectedPly: null,
     latestPly: 0,
+    premoves: [],
     navigationPositions: null,
     variation: null,
     viewRevision: 0,
@@ -112,6 +115,9 @@ export const useGameStore = create<GameStore>((set) => ({
             gameId: game.gameId,
             isActive: game.isActive,
             latestPly,
+            premoves: !sameGame || !game.isActive ? []
+                : latestPly === state.latestPly ? state.premoves
+                : playedPremove(state, game, latestPly) ? state.premoves.slice(1) : [],
             navigationPositions,
             variation,
             viewRevision: state.viewRevision + (!sameGame || (state.variation && !variation) ? 1 : 0),
@@ -191,6 +197,7 @@ export const useGameStore = create<GameStore>((set) => ({
         isActive: false,
         selectedPly: null,
         latestPly: 0,
+        premoves: [],
         navigationPositions: null,
         variation: null,
         viewRevision: state.viewRevision + 1,

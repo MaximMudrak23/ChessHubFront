@@ -307,7 +307,7 @@ async function verifyAnnotationStyle() {
 
     await openGameplay();
     assert.deepEqual(await evaluate(`Array.from(${option('chess-com')}.closest('fieldset').parentElement.querySelectorAll('fieldset > legend'), legend => legend.textContent)`),
-        ['Captured Pieces', 'Clear Board Annotations', 'Square Hover Outline', 'Board Annotation Style']);
+        ['Captured Pieces', 'Clear Board Annotations', 'Square Hover Outline', 'Board Annotation Style', 'Premoves']);
     assert.equal(await evaluate(`${option('chess-com')}.checked`), true);
     await evaluate(`${option('lichess')}.click()`);
     await waitFor(`${option('lichess')}.checked && !${option('lichess')}.matches(':disabled')`);
@@ -357,6 +357,109 @@ async function verifyAnnotationStyle() {
     await waitFor(overlay);
     assert.equal(await evaluate(`getComputedStyle(${overlay}).fill`), 'rgb(255, 204, 0)');
     console.log('PASS annotation style order, account save and reload, Lichess geometry and right-click gestures');
+}
+
+async function verifyPremoves() {
+    const premoveSound = '/chess-sounds/premove.mp3';
+    const option = value => `document.querySelector('input[name="premove-mode"][value="${value}"]')`;
+    const marked = `document.querySelectorAll('[data-square][class*="marked"]').length`;
+    const selectMode = async value => {
+        await openGameplay();
+        await evaluate(`${option(value)}.click()`);
+        await waitFor(`${option(value)}.checked && !${option(value)}.matches(':disabled')`);
+        assert.deepEqual(await evaluate('__gameplayRequests.at(-1)'), { premoveMode: value });
+        await evaluate('__renderGame()');
+        await waitFor(shown('wn', 'g1'));
+    };
+
+    await evaluate('__login(); __server=__fixture(1,{__v:1}); __renderGame()');
+    await waitFor('__state().serverRevision === 1 && __state().latestPly === 1');
+    await openGameplay();
+    assert.equal(await evaluate(`${option('single')}.checked`), true);
+    assert.equal(await evaluate(`getComputedStyle(document.querySelector('[aria-describedby="premove-hint"]')).cursor`), 'default');
+    await evaluate('__renderGame()');
+    await waitFor(shown('wn', 'g1'));
+    await evaluate('__sounds.length = 0; __moves.length = 0; __packets.length = 0');
+    const drag = await dragStart();
+    await waitFor(`document.querySelector('[data-square="f3"] [class*="available"]')`);
+    assert.deepEqual(await evaluate('__sounds'), []);
+    await dragEnd(drag);
+    assert.deepEqual(await evaluate('__sounds'), [premoveSound]);
+    await waitFor(shown('wn', 'f3'));
+    assert.equal(await evaluate(`getComputedStyle(${shown('wn','f3')}).transitionDuration`), '0s');
+    assert.equal(await evaluate(marked), 1);
+    await clickMove('wp', 'd2', 'd4');
+    await waitFor(`${shown('wp','d4')} && ${shown('wn','g1')}`);
+    assert.equal(await evaluate('__state().premoves.length'), 1);
+    assert.deepEqual(await evaluate('__sounds'), [premoveSound, premoveSound]);
+    await arrowEnd(await arrowStart('a3','a3'));
+    assert.deepEqual(await evaluate('__sounds'), [premoveSound, premoveSound]);
+    assert.equal(await evaluate(marked), 0);
+    assert.deepEqual(await evaluate('__packets.at(-1)[1].moves'), []);
+    const pawnDrag = await dragStart('wp', 'e4', 'e5');
+    for (const square of ['d5', 'e5', 'f5']) {
+        await waitFor(`document.querySelector('[data-square="${square}"] [class*="available"]')`);
+    }
+    await dragEnd(pawnDrag);
+    await arrowEnd(await arrowStart('a3','a3'));
+    const recapture = await dragStart('wn', 'b1', 'd2');
+    await waitFor(`document.querySelector('[data-square="d2"] [class*="capture"]')`);
+    await dragEnd(recapture);
+    await waitFor(shown('wn', 'd2'));
+    assert.equal(await evaluate('__state().pieces.find(p=>p.square==="d2").piece'), 'wp');
+    await arrowEnd(await arrowStart('a3','a3'));
+    await waitFor(shown('wp', 'd2'));
+    await selectMode('off');
+    await evaluate('__sounds.length = 0; __packets.length = 0');
+    const hint = `document.querySelector('[data-square="f3"] [class*="available"]')`;
+    const illegal = '/chess-sounds/illegal.mp3';
+    await evaluate(`${shown('wn','g1')}.click()`);
+    await waitFor(hint);
+    assert.deepEqual(await evaluate('__sounds'), []);
+    await evaluate(`document.querySelector('[data-square="f3"]').click()`);
+    assert.deepEqual(await evaluate('__sounds'), [illegal]);
+    const early = await dragStart();
+    await waitFor(hint);
+    await dragEnd(early);
+    assert.deepEqual(await evaluate('__sounds'), [illegal, illegal]);
+    assert.equal(await evaluate('__state().premoves.length'), 0);
+    assert.equal(await evaluate('__packets.some(([event]) => event === "game:premoves")'), false);
+    assert.equal(await evaluate('__moves.length'), 0);
+    await waitFor(shown('wn', 'g1'));
+
+    const held = await dragStart();
+    await evaluate('__update(__fixture(2, {__v:2}))');
+    await ply(2);
+    await waitFor(hint);
+    assert.equal(await evaluate('__moves.length'), 0);
+    await dragEnd(held);
+    await waitFor('__moves.length === 1');
+    assert.equal(await evaluate('__moves[0].body.pieceID'), 'server-g1');
+    assert.equal(await evaluate('__moves[0].body.targetSquare'), 'f3');
+    await evaluate('__moves[0].resolve({game:__fixture(3,{__v:3}),gameStatus:"playing"})');
+    await waitFor('!__state().isMovePending && __state().latestPly === 3');
+    console.log('PASS Off shows hints, rejects early clicks and drops, and accepts a held drag on our turn');
+    await evaluate('__server=__fixture(1,{__v:4}); __moves.length=0');
+    await selectMode('unlimited');
+    await evaluate('__sounds.length=0');
+    await clickMove('wn', 'g1', 'f3');
+    await clickMove('wn', 'f3', 'g5');
+    await waitFor(shown('wn','g5'));
+    assert.equal(await evaluate(marked), 2);
+    assert.deepEqual(await evaluate('__sounds'), [premoveSound, premoveSound]);
+    assert.equal(await evaluate('__state().pieces.find(p=>p.id==="server-g1").square'), 'g1');
+    assert.equal(await evaluate('__moves.length'), 0);
+    await evaluate(`__sounds.length = 0;
+        const response = __fixture(3,{__v:5,lastMove:{piece:'wn',from:'g1',to:'f3'}});
+        response.pieces.find(p=>p.square==='f3').id='server-g1';
+        __update(response)`);
+    await waitFor('__state().premoves.length === 1');
+    assert.equal(await evaluate(marked), 1);
+    assert.deepEqual(await evaluate('__sounds'), ['/chess-sounds/move-self.mp3']);
+    await arrowEnd(await arrowStart('a3','a3'));
+    await waitFor(shown('wn','f3'));
+    assert.equal(await evaluate(marked), 0);
+    console.log('PASS premove modes, drag hints, local placement sound, replacement, cancellation, queue and normal move sound on execution');
 }
 
 async function verifySquareHoverModes() {
@@ -1050,6 +1153,7 @@ try {
     await verifyAnnotationStyle();
     await verifySquareHoverModes();
     await verifyAnnotationClearModes();
+    await verifyPremoves();
     assert.deepEqual(errors,[]);
 } finally {
     await command('Page.close');
