@@ -68,7 +68,8 @@ export default function GamePage() {
                 missingPieces={getMissingPieces(displayedPieces, pieceDisplayMode)}
                 perspective={perspective}
                 currentTurn={displayTurn}
-                clock={isActive && currentPlayer ? clock : null}
+                clock={isActive ? clock : null}
+                isSpectator={!currentPlayer}
                 matchFoundAt={state?.matchFoundAt}
                 viewedPly={navigation.viewedPly}
                 canNavigate={navigation.canNavigate}

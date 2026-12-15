@@ -20,6 +20,7 @@ type Props = {
     missingPieces: MissingPieces;
     currentTurn: Side;
     clock: GameClock | null;
+    isSpectator: boolean;
     matchFoundAt?: number;
     viewedPly: number;
     canNavigate: boolean;
@@ -67,7 +68,13 @@ export default function SidePanel(props: Props) {
                         userIcons={user.userIcons}
                         userElo={user.userElo}
                         ratingDisplay={props.clock && (
-                            <PlayerClock clock={props.clock} side={user.side} rating={user.userElo} matchFoundAt={props.matchFoundAt} />
+                            <PlayerClock
+                                clock={props.clock}
+                                side={user.side}
+                                rating={user.userElo}
+                                isSpectator={props.isSpectator}
+                                matchFoundAt={props.matchFoundAt}
+                            />
                         )}
                         variation={'card'}
                         isActive={user.side === props.currentTurn}

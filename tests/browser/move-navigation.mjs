@@ -670,11 +670,86 @@ try {
     assert.equal(await evaluate(`document.querySelector('button[aria-label="Initial position"]').disabled`),true);
     await evaluate('__update(__fixture(0,{_id:"bbbbbbbbbbbbbbbbbbbbbbbb"}))'); await ply(0);
     assert.equal(await evaluate('Boolean(document.querySelector("[role=status]"))'),false);
-    await evaluate('__server=__fixture(2,{_id:"bbbbbbbbbbbbbbbbbbbbbbbb"}); __login("333333333333333333333333")');
+    await evaluate(`(() => {
+        const serverTime = Date.now();
+        __server = __fixture(2, {
+            _id: 'bbbbbbbbbbbbbbbbbbbbbbbb',
+            serverTime,
+            clock: { whiteMs: 120000, blackMs: 60000, deadlineAt: new Date(serverTime + 120000).toISOString() },
+        });
+        __login('333333333333333333333333');
+    })()`);
     await waitFor('__state().gameId==="bbbbbbbbbbbbbbbbbbbbbbbb"'); await ply(2);
+    const playerClocks = '[...document.querySelectorAll("button[data-rating-visible]")]';
+    const clockLabels = `${playerClocks}.map(clock => clock.getAttribute('aria-label'))`;
+    const visibleRatings = `${playerClocks}.filter(clock => clock.dataset.ratingVisible === 'true').length`;
+    await waitFor(`${visibleRatings} === 2`);
+    const ratingSeenAt = performance.now();
+    assert.deepEqual(await evaluate(clockLabels), ['Rating 1200', 'Rating 1200']);
+    await pause(700);
+    assert.equal(await evaluate(visibleRatings), 2);
     const spectatorDrag = await dragStart(); await dragEnd(spectatorDrag);
     assert.equal(await evaluate('__moves.length'),2);
+    await waitFor(`${visibleRatings} === 0`);
+    assert.ok(performance.now() - ratingSeenAt < 2400, 'spectator rating uses the shorter preview');
+    const [blackTime, whiteTime] = await evaluate(clockLabels);
+    assert.match(blackTime, /^1:00 remaining/);
+    assert.match(whiteTime, /^1:5\d remaining/);
+    await key('ArrowLeft'); await ply(1);
+    await waitFor(`${clockLabels}[1] !== ${JSON.stringify(whiteTime)}`);
+    const revisionBeforeClockReconnect = await evaluate('__state().revision');
+    await evaluate('__server = { ...__server, serverTime: Date.now() }; __reconnect()');
+    await waitFor(`__state().revision > ${revisionBeforeClockReconnect}`);
+    assert.equal(await evaluate(visibleRatings), 0);
     console.log('PASS incomplete history fallback, valid empty game, spectator cannot drag/send');
+    console.log('PASS spectator ratings switch to live clocks that keep running during history and reconnect');
+
+    const clockCenter = await evaluate(`(() => {
+        const { x, y, width, height } = ${playerClocks}[0].getBoundingClientRect();
+        return { x: x + width / 2, y: y + height / 2 };
+    })()`);
+    await command('Input.dispatchMouseEvent', { type: 'mouseMoved', ...clockCenter });
+    await waitFor(`${clockLabels}[0] === 'Rating 1200' && ${visibleRatings} === 1`);
+    await command('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 1, y: 1 });
+    await waitFor(`${visibleRatings} === 0`);
+
+    await command('Emulation.setTouchEmulationEnabled', { enabled: true });
+    await command('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [clockCenter] });
+    const tapStartedAt = performance.now();
+    await command('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await waitFor(`${clockLabels}[0] === 'Rating 1200' && ${visibleRatings} === 1`);
+    await pause(2200);
+    assert.equal(await evaluate(visibleRatings), 1, 'a tap keeps the rating longer than the opening preview');
+    await waitFor(`${visibleRatings} === 0`);
+    assert.ok(performance.now() - tapStartedAt < 3900, 'tap rating returns to the clock after three seconds');
+    await command('Emulation.setTouchEmulationEnabled', { enabled: false });
+    console.log('PASS spectator ratings reappear on hover and for three seconds after a touch');
+
+    await evaluate("__login(); __navigate('/game/' + __server._id, { state: { matchFoundAt: Date.now() } })");
+    await waitFor(`${visibleRatings} === 2`);
+    const participantRatingSeenAt = performance.now();
+    await pause(700);
+    assert.equal(await evaluate(visibleRatings), 2);
+    await waitFor(`${visibleRatings} === 0`);
+    assert.ok(performance.now() - participantRatingSeenAt < 2400, 'participant rating uses the same opening preview');
+    console.log('PASS players see the same short rating preview when a match is found');
+
+    const setClock = (whiteMs, blackMs) => evaluate(`(() => {
+        const serverTime = Date.now();
+        const deadlineAt = new Date(serverTime + ${whiteMs}).toISOString();
+        __update({ ...__server, serverTime, clock: { whiteMs: ${whiteMs}, blackMs: ${blackMs}, deadlineAt } });
+    })()`);
+    const waitForWhiteTime = time => waitFor(`${clockLabels}[1]?.startsWith('${time} remaining')`);
+    await setClock(11_300, 1);
+    await waitForWhiteTime('0:11');
+    assert.match((await evaluate(clockLabels))[0], /^0:00\.1 remaining/);
+    await waitForWhiteTime('0:10');
+    await waitForWhiteTime('0:09.9');
+    await waitForWhiteTime('0:09.8');
+    await setClock(260, 1);
+    await waitForWhiteTime('0:00.1');
+    await waitForWhiteTime('0:00.0');
+    console.log('PASS clocks show seconds at ten and above, and count tenths down to zero below ten');
 
     const checkedCell = `document.querySelector('[data-square="e1"]')`;
     await evaluate(`__server=__fixture(2,{pieces:[
