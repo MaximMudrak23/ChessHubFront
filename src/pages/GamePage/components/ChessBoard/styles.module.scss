@@ -15,4 +15,5 @@
 .board_position {
     position: absolute;
     inset: 0;
+    isolation: isolate;
 }
