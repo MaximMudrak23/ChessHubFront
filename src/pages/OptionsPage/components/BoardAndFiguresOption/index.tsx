@@ -80,8 +80,6 @@ export default function BoardAndFiguresOption() {
             setSelectedBoard(null);
             setSelectedPieceSet(null);
         } catch (error) {
-            setSelectedBoard(null);
-            setSelectedPieceSet(null);
             setSaveError(error instanceof Error ? error.message : 'Unable to save appearance. Please try again.');
         } finally {
             setIsSaving(false);

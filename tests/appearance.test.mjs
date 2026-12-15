@@ -305,7 +305,7 @@ test('GET /auth/me restores saved appearance after loading the account again', a
 });
 
 for (const status of [400, 401, 404, 500]) {
-    test(`Save error ${status} preserves saved settings and restores the background`, async t => {
+    test(`Save error ${status} preserves the account and keeps the background preview for retry`, async t => {
         setup(t);
         const previous = useUserStore.getState().user;
         useUserStore.getState().setBackgroundOverride('city');
@@ -313,12 +313,12 @@ for (const status of [400, 401, 404, 500]) {
 
         await assert.rejects(saveAppearance(selection), new RegExp(`Appearance error ${status}`));
         assert.equal(useUserStore.getState().user, previous);
-        assert.equal(useUserStore.getState().backgroundOverride, null);
+        assert.equal(useUserStore.getState().backgroundOverride, 'city');
         assert.equal(getAppearance(useUserStore.getState().user).menuBackground, 'dark-mac');
     });
 }
 
-test('network failures restore the saved appearance without overwriting the user', async t => {
+test('network failures keep the preview without overwriting the user', async t => {
     setup(t);
     const previous = useUserStore.getState().user;
     useUserStore.getState().setBackgroundOverride('city');
@@ -326,7 +326,7 @@ test('network failures restore the saved appearance without overwriting the user
 
     await assert.rejects(saveAppearance(selection), /Network unavailable/);
     assert.equal(useUserStore.getState().user, previous);
-    assert.equal(useUserStore.getState().backgroundOverride, null);
+    assert.equal(useUserStore.getState().backgroundOverride, 'city');
 });
 
 test('a non-JSON server error produces a readable message', async t => {

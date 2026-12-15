@@ -22,8 +22,6 @@ export async function saveAppearance(settings: AppearanceSettings) {
         return true;
     } catch (error) {
         if (!isCurrentSession()) return false;
-
-        useUserStore.getState().setBackgroundOverride(null);
         throw error;
     }
 }

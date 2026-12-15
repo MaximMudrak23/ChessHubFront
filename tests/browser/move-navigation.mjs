@@ -97,6 +97,14 @@ const originalFetch = window.fetch.bind(window);
 window.fetch = (url, options) => {
 const path = new URL(String(url), location.href).pathname;
 if (path === '/auth/me') return Promise.resolve(Response.json({ user: getProfile(ownId) }));
+if (path === '/users/appearance' && options.method === 'PATCH') {
+    const data = JSON.parse(options.body);
+    window.__appearanceRequests.push(data);
+    if (window.__appearanceRequests.length === 1) return Promise.resolve(Response.json({ message: 'Server error' }, { status: 500 }));
+    const user = { ...getProfile(ownId), ...data };
+    sessionStorage.setItem(profileKey(ownId), JSON.stringify(user));
+    return Promise.resolve(Response.json({ user }));
+}
 if (path === '/users/gameplay' && options.method === 'PATCH') {
     const data = JSON.parse(options.body);
     window.__gameplayRequests.push(data);
@@ -295,6 +303,34 @@ async function verifyBoardArrows(flipped = false) {
     assert.equal(await markedCount(),0,'clicking outside clears arrows and marked squares together');
     assert.equal(await evaluate('JSON.stringify({pieces:__state().pieces,moves:__moves})'),before,'annotations never move pieces or submit moves');
     console.log(`PASS translucent yellow arrows, reliable gestures, persistence, outside clear and ${flipped ? 'black' : 'white'} perspective`);
+}
+
+async function verifyAppearanceRetry() {
+    const button = text => `[...document.querySelectorAll('button')].find(b => b.textContent === '${text}')`;
+    const press = async text => {
+        await waitFor(`${button(text)} && !${button(text)}.disabled`);
+        await evaluate(`${button(text)}.click()`);
+    };
+    await evaluate('window.__appearanceRequests = []; __navigate("/options")');
+    await waitFor(`document.querySelector('button[aria-label="Ocean"]')`);
+    await click('Ocean');
+    await press('Pieces');
+    await waitFor(`document.querySelector('button[aria-label="Set 1"]')`);
+    await click('Set 1');
+    await press('Backgrounds');
+    await press('City');
+    await press('Save');
+    await waitFor(`document.querySelector('[role="alert"]')?.textContent === 'Server error'`);
+    assert.equal(await evaluate(`${button('City')}.getAttribute('aria-pressed')`), 'true');
+    await press('Save');
+    await waitFor(`${button('Save')}?.disabled && !document.querySelector('[role="alert"]')`);
+    const appearance = { boardTheme: 'ocean', pieceSet: 'set1', menuBackground: 'city' };
+    assert.deepEqual(await evaluate('__appearanceRequests'), [appearance, appearance]);
+    await evaluate('__navigate(-1)');
+    await waitFor(`${shown('wn','b1')}?.src.includes('/set-1/')`);
+    await waitFor(`document.querySelector('[data-square="e4"]').parentElement.style.backgroundImage.includes('/ocean/')`);
+    assert.equal(await evaluate('__state().isActive'), true);
+    console.log('PASS an active game keeps all three appearance choices on error and applies them on retry');
 }
 
 async function openGameplay() {
@@ -1227,6 +1263,7 @@ try {
     await verifySquareHoverModes();
     await verifyAnnotationClearModes();
     await verifyPremoves();
+    await verifyAppearanceRetry();
     assert.deepEqual(errors,[]);
 } finally {
     await command('Page.close');
