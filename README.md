@@ -120,3 +120,9 @@ ipconfig getifaddr en0
 ### Browser sessions
 
 The browser sends the API's HttpOnly cookie with HTTP and Socket.IO requests. Set the backend's `CLIENT_URL` to the frontend origin you actually open. For local use, keep the same hostname or LAN IP on both URLs even when the ports differ. For production, use HTTPS and host the frontend and API on the same site, such as `app.example.com` and `api.example.com`. Users must sign in once after switching from Bearer JWTs.
+
+### Production security headers
+
+Set `VITE_API_URL` to the backend origin before building. The build generates `dist/_headers` for Cloudflare Pages. The Docker build turns the same file into Nginx configuration. Other static hosts need the equivalent response headers on the entry page and SPA routes.
+
+The policy allows scripts from this frontend, API and Socket.IO connections to the configured backend, and media from this site, the backend, or `res.cloudinary.com`. It also allows the existing Google Fonts stylesheets and fonts. The 404 animations use keyframes with the SVG light Lottie player. Adding a third-party resource requires updating the appropriate directive and testing the production build.
