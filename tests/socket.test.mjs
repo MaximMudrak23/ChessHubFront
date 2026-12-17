@@ -3,7 +3,12 @@ import { after, test } from 'node:test';
 import { setImmediate } from 'node:timers/promises';
 import { createServer } from 'vite';
 
-const storage = new Map();
+const storage = new Map([
+    ['matchmakingTicket', JSON.stringify({
+        state: { isSearching: true, eloRange: 999, mode: 'bullet', searchStartedAt: 1 },
+        version: 0,
+    })],
+]);
 const previousStorage = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
 Object.defineProperty(globalThis, 'localStorage', {
     configurable: true,
@@ -82,6 +87,19 @@ function game(id = gameId, currentTurn = 'white') {
         currentTurn, status: 'playing', pieces: [], moves: [],
     };
 }
+
+test('matchmaking ignores the old stored ticket and keeps fresh search state in memory', t => {
+    assert.equal(localStorage.getItem('matchmakingTicket'), null);
+    assert.equal(useMatchmakingStore.getState().isSearching, false);
+    setup(t);
+
+    const searchStartedAt = '2026-12-17T10:00:00.000Z';
+    useMatchmakingStore.getState().setSearchStatus({ searching: true, eloRange: 200, searchStartedAt, mode: 'blitz' });
+    assert.equal(useMatchmakingStore.getState().isSearching, true);
+    assert.equal(useMatchmakingStore.getState().mode, 'blitz');
+    assert.equal(useMatchmakingStore.getState().searchStartedAt, Date.parse(searchStartedAt));
+    assert.equal(localStorage.getItem('matchmakingTicket'), null);
+});
 
 test('relogin and account changes reset socket state and use only a public user ID', t => {
     const operations = setup(t);
@@ -369,7 +387,7 @@ test('an immediate HTTP match is handled after subscribing, and old-account sear
     const operations = setup(t);
     useMatchmakingStore.getState().startSearch();
     login();
-    assert.equal(useMatchmakingStore.getState().isSearching, false, 'Unowned persisted search must be synchronized for the signed-in account');
+    assert.equal(useMatchmakingStore.getState().isSearching, false, 'Search state must be synchronized for the signed-in account');
     open();
     t.mock.method(globalThis, 'fetch', async () => {
         assert.equal(socket.listeners('match:found').length, 1);
