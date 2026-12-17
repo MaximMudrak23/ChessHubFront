@@ -10,7 +10,7 @@ export function canQueuePremove(gameId: string | null) {
     const account = useUserStore.getState();
     const waiting = game.currentTurn === 'white' ? 'black' : 'white';
     return Boolean(gameId && game.gameId === gameId && game.isActive && game.gameStatus === 'playing' &&
-        game.selectedPly === null && !game.variation && !game.isMovePending && account.user && account.token &&
+        game.selectedPly === null && !game.variation && !game.isMovePending && account.user && account.isAuth &&
         game.players?.[waiting].userId === account.user.id && selectPremoveMode(account) !== 'off' &&
         socket.connected && game.serverRevision !== null);
 }

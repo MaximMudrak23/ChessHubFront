@@ -26,7 +26,7 @@ export default function MainPage() {
     const activeGameID = activeGame?.session === session ? activeGame.id : null;
     
     const user = useUserStore(s => s.user);
-    const token = useUserStore(s => s.token);
+    const activeSessionVersion = useUserStore(s => s.isAuth ? s.sessionVersion : 0);
 
     const isSearching = useMatchmakingStore(s => s.isSearching);
     const searchMode = useMatchmakingStore(s => s.mode);
@@ -41,7 +41,7 @@ export default function MainPage() {
     const canSelectMode = !isSearching && !isCancelling && !activeGameID;
 
     async function handleFindGame() {
-        if (!user || !token || isCancelling) return;
+        if (!user || !activeSessionVersion || isCancelling) return;
 
         if (activeGameID) {
             navigate(`/game/${activeGameID}`);
@@ -54,12 +54,12 @@ export default function MainPage() {
             clearMatchmaking();
             const revision = useMatchmakingStore.getState().revision;
             try {
-                await cancelSearch(token);
+                await cancelSearch();
             } catch (error) {
                 console.log(error);
                 // Restore server state only if no new search/account has replaced this cancellation.
                 try {
-                    const status = await getSearchStatus(token);
+                    const status = await getSearchStatus();
                     if (session === getSocketSessionVersion() && revision === useMatchmakingStore.getState().revision) {
                         useMatchmakingStore.getState().setSearchStatus(status);
                     }
@@ -76,11 +76,11 @@ export default function MainPage() {
     }
 
     useEffect(() => {
-        if (!token) return;
+        if (!activeSessionVersion) return;
         let active = true;
         const currentSession = getSocketSessionVersion();
 
-        getActiveGame(token)
+        getActiveGame()
             .then(data => {
                 if (active && currentSession === getSocketSessionVersion()) {
                     setActiveGame({ id: data.game?._id ?? null, session: currentSession });
@@ -88,15 +88,15 @@ export default function MainPage() {
             })
             .catch(console.log);
         return () => { active = false; };
-    }, [token, user?.id]);
+    }, [activeSessionVersion, user?.id]);
 
     useEffect(() => {
-        if (!token) return;
+        if (!activeSessionVersion) return;
         let active = true;
         const currentSession = getSocketSessionVersion();
         const previousRatings = useUserStore.getState().user?.ratings;
 
-        me(token).then(({ user }) => {
+        me().then(({ user }) => {
             const store = useUserStore.getState();
             if (active && currentSession === getSocketSessionVersion() && store.user?.ratings === previousRatings && user.ratings) {
                 store.setRatings(user.ratings);
@@ -104,7 +104,7 @@ export default function MainPage() {
         }).catch(console.log);
 
         return () => { active = false; };
-    }, [token, user?.id]);
+    }, [activeSessionVersion, user?.id]);
 
     return (
         <SteamContentWrapper>

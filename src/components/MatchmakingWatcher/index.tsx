@@ -7,16 +7,16 @@ import { playGameStartOnce } from '@/pages/GamePage/components/ChessBoard/utils/
 export default function MatchmakingWatcher() {
     const navigate = useNavigate();
     const userId = useUserStore(s => s.user?.id);
-    const token = useUserStore(s => s.token);
+    const activeSessionVersion = useUserStore(s => s.isAuth ? s.sessionVersion : 0);
 
     useEffect(() => {
-        if (!userId || !token) return;
+        if (!userId || !activeSessionVersion) return;
 
-        return watchMatchmaking(userId, token, (gameId, announce) => {
+        return watchMatchmaking(userId, (gameId, announce) => {
             if (announce) playGameStartOnce(gameId);
             navigate(`/game/${gameId}`, { state: announce ? { matchFoundAt: Date.now() } : null });
         });
-    }, [userId, token, navigate]);
+    }, [userId, activeSessionVersion, navigate]);
 
     return null;
 }

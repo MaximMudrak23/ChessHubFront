@@ -1,40 +1,40 @@
-import { useEffect } from 'react';
-import { me } from '@/api/authApi';
+import { useEffect, useState } from 'react';
+import { AuthError, me } from '@/api/authApi';
 import { useUserStore } from '@/store/userStore';
-import { getSocketSessionVersion } from '@/socket/socket';
 
 export default function AuthLoader() {
-    const setAuth = useUserStore(s => s.setAuth);
-    const finishLoading = useUserStore(s => s.finishLoading);
+    const [attempt, setAttempt] = useState(0);
+    const [failed, setFailed] = useState(false);
 
     useEffect(() => {
         let active = true;
-        const session = getSocketSessionVersion();
-        async function loadUser() {
-            const token = localStorage.getItem('token');
-            
-            if (!token) {
+        const { sessionVersion, setAuth, finishLoading } = useUserStore.getState();
+        const isCurrent = () => active && useUserStore.getState().sessionVersion === sessionVersion;
+
+        try { localStorage.removeItem('token'); } catch { /* Storage can be disabled. */ }
+
+        me().then(({ user }) => {
+            if (isCurrent()) {
+                setAuth(user);
                 finishLoading();
-                return;
             }
+        }).catch(error => {
+            if (!isCurrent()) return;
+            if (error instanceof AuthError && error.status === 401) finishLoading();
+            else setFailed(true);
+        });
 
-            try {
-                const data = await me(token);
-                if (active && session === getSocketSessionVersion() && localStorage.getItem('token') === token) {
-                    setAuth(data.user, token);
-                }
-            } catch {
-                if (active && session === getSocketSessionVersion() && localStorage.getItem('token') === token) {
-                    localStorage.removeItem('token');
-                }
-            } finally {
-                if (active) finishLoading();
-            }
-        }
-
-        loadUser();
         return () => { active = false; };
-    }, [setAuth, finishLoading]);
+    }, [attempt]);
 
-    return null;
+    if (!failed) return null;
+    return (
+        <div role="alert">
+            Could not check your session.{' '}
+            <button type="button" onClick={() => {
+                setFailed(false);
+                setAttempt(value => value + 1);
+            }}>Try again</button>
+        </div>
+    );
 }

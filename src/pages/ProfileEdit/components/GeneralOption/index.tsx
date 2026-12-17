@@ -8,7 +8,7 @@ import { updateProfile } from '@/api/userApi'
 
 export default function GeneralOption() {
     const user = useUserStore(s => s.user);
-    const token = useUserStore(state => state.token);
+    const activeSessionVersion = useUserStore(state => state.isAuth ? state.sessionVersion : 0);
     const setUser = useUserStore(state => state.setUser);
 
     const [nameValue, setNameValue] = useState<string>('');
@@ -21,11 +21,11 @@ export default function GeneralOption() {
         setDescriptionValue(user.description || '');
     }, [user]);
 
-    if (!user || !token) return null;
+    if (!user || !activeSessionVersion) return null;
 
     const handleSave = async () => {
         try {
-            const data = await updateProfile(token, {
+            const data = await updateProfile({
                 name: nameValue,
                 description: descriptionValue,
             });

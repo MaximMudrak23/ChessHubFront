@@ -7,17 +7,17 @@ import { getAdminUsers, deleteAdminUser } from '@/api/adminApi'
 import type { User } from '@/types/user.types'
 
 export default function UserOption() {
-    const token = useUserStore(s => s.token);
+    const activeSessionVersion = useUserStore(s => s.isAuth ? s.sessionVersion : 0);
 
     const [value, setValue] = useState('');
     const [users, setUsers] = useState<User[]>([]);
 
     useEffect(() => {
-        if (!token) return;
+        if (!activeSessionVersion) return;
 
         const loadUsers = async () => {
             try {
-                const data = await getAdminUsers(token);
+                const data = await getAdminUsers();
                 setUsers(data.users);
             } catch (error) {
                 console.log(error);
@@ -25,11 +25,11 @@ export default function UserOption() {
         }
 
         loadUsers();
-    }, [token]);
+    }, [activeSessionVersion]);
 
     const filteredUsers = users.filter(user =>
         user.name.toLowerCase().includes(value.toLowerCase()) ||
-        user.email.toLowerCase().includes(value.toLowerCase())
+        user.login?.toLowerCase().includes(value.toLowerCase())
     );
 
     return (
@@ -55,13 +55,13 @@ export default function UserOption() {
                     <PlayerCard
                         key={user.id}
                         name={user.name}
-                        subtitle={user.email}
+                        subtitle={user.login}
                         avatarURL={user.avatarURL}
                         frameURL={user.avatarFrameURL}
                         fields={[
                             ['ID', user.id],
                             ['Name', user.name],
-                            ['Email', user.email],
+                            ['Login', user.login ?? '-'],
                             ['Role', user.role],
                             ['Elo', String(user.elo)],
                             ['Description', user.description || '-'],
@@ -72,12 +72,12 @@ export default function UserOption() {
                         ]}
                         deleteText="Delete account"
                         onDelete={async () => {
-                            if (!token) return;
+                            if (!activeSessionVersion) return;
 
                             const confirmed = confirm(`Delete "${user.name}" account?`);
                             if (!confirmed) return;
 
-                            await deleteAdminUser(token, user.id);
+                            await deleteAdminUser(user.id);
 
                             setUsers(prev => prev.filter(item => item.id !== user.id));
                         }}

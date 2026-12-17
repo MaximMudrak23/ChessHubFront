@@ -7,6 +7,8 @@
     display: flex;
 }
 
+.inputContainer:has(.eyeIconBlock) .input { padding-right: 64px; }
+
 .input {
     flex: 1;
 
@@ -36,7 +38,10 @@
 
 .eyeIconBlock {
     width: 64px;
-    height: inherit;
+    height: 100%;
+    border: 0;
+    background: transparent;
+    cursor: pointer;
     
     position: absolute;
     right: 0;

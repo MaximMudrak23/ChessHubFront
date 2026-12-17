@@ -7,28 +7,26 @@ import type { GameRatings } from '@/types/gameMode.types';
 
 export const socket = io(API_URL, {
     autoConnect: false,
+    withCredentials: true,
 });
 
-let sessionVersion = 0;
-
 export function getSocketSessionVersion() {
-    return sessionVersion;
+    return useUserStore.getState().sessionVersion;
 }
 
 function updateSession() {
-    const { token, user } = useUserStore.getState();
-    sessionVersion += 1;
+    const { user } = useUserStore.getState();
     socket.disconnect();
     // Buffered packets belong to the previous authenticated session.
     socket.sendBuffer = [];
     socket.receiveBuffer = [];
-    socket.auth = token ? { token } : {};
+    socket.auth = user ? { userId: user.id } : {};
 
-    if (token && user) socket.connect();
+    if (user) socket.connect();
 }
 
 useUserStore.subscribe((state, previous) => {
-    if (state.token === previous.token && state.user?.id === previous.user?.id) return;
+    if (state.sessionVersion === previous.sessionVersion) return;
 
     useGameStore.getState().clearGame();
     if (state.user?.id !== previous.user?.id) {
@@ -38,11 +36,7 @@ useUserStore.subscribe((state, previous) => {
 });
 
 function requireLogin() {
-    socket.disconnect();
-    localStorage.removeItem('token');
-    useGameStore.getState().clearGame();
-    useMatchmakingStore.getState().clearMatchmaking();
-    useUserStore.getState().logout();
+    if (useUserStore.getState().isAuth) useUserStore.getState().logout();
 }
 
 socket.on('connect_error', error => {
@@ -52,7 +46,7 @@ socket.on('connect_error', error => {
 socket.on('user:ratings:update', (ratings: GameRatings) => useUserStore.getState().setRatings(ratings));
 
 socket.on('disconnect', reason => {
-    if (reason === 'io server disconnect' && useUserStore.getState().token) {
+    if (reason === 'io server disconnect') {
         requireLogin();
     }
 });

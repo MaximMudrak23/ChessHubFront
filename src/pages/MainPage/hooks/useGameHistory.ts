@@ -15,14 +15,14 @@ type HistoryState = {
 };
 
 export function useGameHistory() {
-    const token = useUserStore(state => state.token);
+    const activeSessionVersion = useUserStore(state => state.isAuth ? state.sessionVersion : 0);
     const userId = useUserStore(state => state.user?.id);
     const session = getSocketSessionVersion();
     const [request, setRequest] = useState({ session, page: 1, version: 0 });
     const [history, setHistory] = useState<HistoryState | null>(null);
     const page = request.session === session ? request.page : 1;
     const requestVersion = request.version;
-    const authorized = Boolean(token && userId);
+    const authorized = Boolean(activeSessionVersion && userId);
 
     // Hide the previous account's rows immediately, before effect cleanup runs.
     const current = authorized && history?.session === session ? history : null;
@@ -30,14 +30,13 @@ export function useGameHistory() {
     const error = isLoading ? null : current?.error ?? null;
 
     useEffect(() => {
-        if (!token || !userId) return;
-        const authToken = token;
+        if (!activeSessionVersion || !userId) return;
         const controller = new AbortController();
         const isCurrent = () => !controller.signal.aborted && session === getSocketSessionVersion();
 
         async function loadPage() {
             try {
-                const data = await getGameHistory(authToken, page, 20, controller.signal);
+                const data = await getGameHistory(page, 20, controller.signal);
                 if (!isCurrent()) return;
                 const entries = data.games.map(mapGameHistoryEntry);
 
@@ -75,7 +74,7 @@ export function useGameHistory() {
 
         void loadPage();
         return () => controller.abort();
-    }, [token, userId, session, page, requestVersion]);
+    }, [activeSessionVersion, userId, session, page, requestVersion]);
 
     function loadMore() {
         if (isLoading || error || !current?.pagination?.hasMore) return;

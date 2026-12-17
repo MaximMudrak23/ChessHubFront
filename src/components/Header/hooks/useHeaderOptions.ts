@@ -3,6 +3,8 @@ import { useMemo } from "react";
 import { useUserStore } from '@/store/userStore'
 import { useGameStore } from '@/store/gameStore'
 import { useMatchmakingStore } from '@/store/matchmakingStore'
+import { logout as endSession } from '@/api/authApi';
+import { getSocketSessionVersion } from '@/socket/socket';
 import { cancelSearch } from '@/api/gameApi';
 import { SVG } from "@/constants/paths";
 
@@ -10,7 +12,6 @@ export function useHeaderOptions() {
     const navigate = useNavigate();
     
     const user = useUserStore(s => s.user);
-    const token = useUserStore(s => s.token);
     const isSearching = useMatchmakingStore(s => s.isSearching);
 
     const logout = useUserStore(s => s.logout);
@@ -61,25 +62,25 @@ export function useHeaderOptions() {
                 img: SVG.logoutIcon,
                 text: 'Logout',
                 onClick: async () => {
-                    logout();
-                    clearGame();
-                    clearMatchmaking();
-                    localStorage.removeItem('token');
-                    navigate('/');
-
+                    const version = getSocketSessionVersion();
+                    if (isSearching) await cancelSearch().catch(() => {});
+                    if (version !== getSocketSessionVersion()) return;
                     try {
-                        if (token && isSearching) {
-                            await cancelSearch(token);
-                        }
+                        await endSession();
+                        if (version !== getSocketSessionVersion()) return;
+                        logout();
+                        clearGame();
+                        clearMatchmaking();
+                        navigate('/');
                     } catch (error) {
-                        console.log(error);
+                        alert(error instanceof Error ? error.message : 'Could not sign out');
                     }
                 },
             }
         );
 
         return baseOptions;
-    }, [navigate, user, token, isSearching, logout, clearGame, clearMatchmaking]);
+    }, [navigate, user, isSearching, logout, clearGame, clearMatchmaking]);
 
     return options;
 }

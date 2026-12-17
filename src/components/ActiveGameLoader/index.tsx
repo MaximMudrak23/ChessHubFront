@@ -10,7 +10,7 @@ import { mapServerGameToClientGame } from '@/utils/mapServerGameToClientGame';
 import { getSocketSessionVersion } from '@/socket/socket';
 
 export default function ActiveGameLoader() {
-    const token = useUserStore(s => s.token);
+    const activeSessionVersion = useUserStore(s => s.isAuth ? s.sessionVersion : 0);
     const userId = useUserStore(s => s.user?.id);
     const isGamePage = useLocation().pathname.startsWith('/game/');
 
@@ -18,7 +18,7 @@ export default function ActiveGameLoader() {
     const clearGame = useGameStore(s => s.clearGame);
 
     useEffect(() => {
-        if (!token) {
+        if (!activeSessionVersion) {
             clearGame();
             return;
         }
@@ -26,13 +26,12 @@ export default function ActiveGameLoader() {
         // The route loader owns the game store while a particular game is open.
         if (isGamePage) return;
 
-        const currentToken = token;
         const session = getSocketSessionVersion();
         let active = true;
 
         async function loadActiveGame() {
             try {
-                const data = await getActiveGame(currentToken);
+                const data = await getActiveGame();
                 if (!active || session !== getSocketSessionVersion()) return;
 
                 if (!data.game) {
@@ -52,7 +51,7 @@ export default function ActiveGameLoader() {
 
         loadActiveGame();
         return () => { active = false; };
-    }, [token, userId, isGamePage, setGame, clearGame]);
+    }, [activeSessionVersion, userId, isGamePage, setGame, clearGame]);
 
     return null;
 }

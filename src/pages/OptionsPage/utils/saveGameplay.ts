@@ -18,13 +18,13 @@ export async function saveGameplay<Field extends keyof GameplaySettings>(
     value: GameplaySettings[Field],
 ): Promise<void> {
     const state = useUserStore.getState();
-    const { user, token } = state;
-    if (!user || !token || state.pendingGameplay[field] || selectors[field](state) === value) return;
+    const { user, isAuth } = state;
+    if (!user || !isAuth || state.pendingGameplay[field] || selectors[field](state) === value) return;
 
     const session = getSocketSessionVersion();
     const isCurrentSession = () => {
         const current = useUserStore.getState();
-        return current.user?.id === user.id && current.token === token && getSocketSessionVersion() === session;
+        return current.user?.id === user.id && getSocketSessionVersion() === session;
     };
 
     useUserStore.setState({
@@ -32,7 +32,7 @@ export async function saveGameplay<Field extends keyof GameplaySettings>(
         gameplayErrors: { ...state.gameplayErrors, [field]: undefined },
     });
     try {
-        const { user: savedUser } = await updateGameplay(token, { [field]: value });
+        const { user: savedUser } = await updateGameplay({ [field]: value });
         const current = useUserStore.getState();
         if (!current.user || !isCurrentSession()) return;
         if (savedUser?.id !== user.id || savedUser[field] !== value) throw new Error(SAVE_ERROR);

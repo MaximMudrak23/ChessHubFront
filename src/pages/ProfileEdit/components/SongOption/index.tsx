@@ -8,7 +8,7 @@ import type { ProfileSong } from '@/types/user.types'
 
 export default function SongOption() {
     const user = useUserStore(s => s.user);
-    const token = useUserStore(s => s.token);
+    const activeSessionVersion = useUserStore(s => s.isAuth ? s.sessionVersion : 0);
     const setUser = useUserStore(s => s.setUser);
 
     const [previewSong, setPreviewSong] = useState<ProfileSong | null>(null);
@@ -19,12 +19,12 @@ export default function SongOption() {
         setPreviewSong(user.profileSong || null);
     }, [user]);
 
-    if (!user || !token) return null;
+    if (!user || !activeSessionVersion) return null;
 
     const availableSongs = user.unlockedProfileSongs || [];
 
     const handleSave = async () => {
-        const data = await updateSong(token, {
+        const data = await updateSong({
             profileSong: previewSong,
         });
 

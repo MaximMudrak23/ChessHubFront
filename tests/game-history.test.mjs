@@ -85,31 +85,32 @@ const apiResponse = {
     pagination: { page: 1, limit: 20, total: 45, totalPages: 3, hasMore: true },
 };
 
-test('history API sends the bearer token, pagination and cancellation signal without a user ID', async t => {
+test('history API includes the session cookie with pagination and cancellation signal without a user ID', async t => {
     const controller = new AbortController();
     const fetch = t.mock.method(globalThis, 'fetch', async () => Response.json(apiResponse));
-    assert.deepEqual(await getGameHistory('history-token', undefined, undefined, controller.signal), apiResponse);
+    assert.deepEqual(await getGameHistory(undefined, undefined, controller.signal), apiResponse);
     const [url, options] = fetch.mock.calls[0].arguments;
     assert.equal(new URL(url).pathname, '/game/history');
     assert.equal(new URL(url).search, '?page=1&limit=20');
-    assert.equal(options.headers.Authorization, 'Bearer history-token');
+    assert.equal(options.headers.has('Authorization'), false);
+    assert.equal(options.credentials, 'include');
     assert.equal(options.signal, controller.signal);
 
-    await getGameHistory('history-token', 2, 100);
+    await getGameHistory(2, 100);
     assert.equal(new URL(fetch.mock.calls[1].arguments[0]).search, '?page=2&limit=100');
 });
 
 for (const status of [401, 403, 500]) {
     test(`history API error ${status} is not reported as an empty history`, async t => {
         t.mock.method(globalThis, 'fetch', async () => new Response('Server unavailable', { status }));
-        await assert.rejects(getGameHistory('history-token'), /Could not load game history/);
+        await assert.rejects(getGameHistory(), /Could not load game history/);
     });
 }
 
 test('history API preserves cancellation errors', async t => {
     const error = new DOMException('Request cancelled', 'AbortError');
     t.mock.method(globalThis, 'fetch', async () => { throw error; });
-    await assert.rejects(getGameHistory('history-token'), exception => exception === error);
+    await assert.rejects(getGameHistory(), exception => exception === error);
 });
 
 test('history maps the backend rating snapshot without changing moves, results or dates', () => {

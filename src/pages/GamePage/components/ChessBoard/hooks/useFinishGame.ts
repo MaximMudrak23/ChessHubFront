@@ -5,7 +5,7 @@ import { useGameStore } from '@/store/gameStore';
 import { useUserStore } from '@/store/userStore';
 
 export function useFinishGame() {
-    const token = useUserStore(s => s.token);
+    const activeSessionVersion = useUserStore(s => s.isAuth ? s.sessionVersion : 0);
     const setUser = useUserStore(s => s.setUser);
 
     const gameId = useGameStore(s => s.gameId);
@@ -16,7 +16,7 @@ export function useFinishGame() {
     const hasFinishedGame = useRef(false);
 
     useEffect(() => {
-        if (!token || !gameId) return;
+        if (!activeSessionVersion || !gameId) return;
         if (gameStatus === 'playing') return;
         if (hasFinishedGame.current) return;
 
@@ -29,7 +29,7 @@ export function useFinishGame() {
                     : 'white'
                 : 'draw';
 
-        finishGame(token, {
+        finishGame({
             gameId,
             winner,
             finishedReason: gameStatus,
@@ -43,5 +43,5 @@ export function useFinishGame() {
             .catch(error => {
                 console.log(error);
             });
-    }, [gameStatus, token, gameId, currentTurn, moves]);
+    }, [gameStatus, activeSessionVersion, gameId, currentTurn, moves]);
 }

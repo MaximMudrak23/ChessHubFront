@@ -8,7 +8,7 @@ import { useState, useEffect } from 'react';
 
 export default function AvatarOption() {
     const user = useUserStore(s => s.user);
-    const token = useUserStore(s => s.token);
+    const activeSessionVersion = useUserStore(s => s.isAuth ? s.sessionVersion : 0);
     const setUser = useUserStore(s => s.setUser);
 
     const [avatarFile, setAvatarFile] = useState<File | undefined>();
@@ -22,7 +22,7 @@ export default function AvatarOption() {
         setPreviewFrameURL(user.avatarFrameURL || '');
     }, [user]);
 
-    if (!user || !token) return null;
+    if (!user || !activeSessionVersion) return null;
 
     const availableFrames = user.unlockedFrames || [];
 
@@ -36,7 +36,7 @@ export default function AvatarOption() {
     }
 
     const handleSave = async () => {
-        const data = await updateAvatar(token, {
+        const data = await updateAvatar({
             avatarFile,
             avatarFrameURL: previewFrameURL,
         });

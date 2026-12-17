@@ -14,9 +14,9 @@ let submissionNumber = 0;
 
 export function canSelectLivePiece(gameId: string | null, side: Side): boolean {
     const game = useGameStore.getState();
-    const { user, token } = useUserStore.getState();
+    const { user, isAuth } = useUserStore.getState();
     return Boolean(gameId && game.gameId === gameId && game.isActive && game.gameStatus === 'playing' &&
-        game.selectedPly === null && !game.variation && !game.isMovePending && token && user &&
+        game.selectedPly === null && !game.variation && !game.isMovePending && isAuth && user &&
         game.players?.[side].userId === String(user.id));
 }
 
@@ -32,7 +32,6 @@ export async function submitGameMove(
 ) {
     if (!canPlayCurrentPosition(gameId)) return;
     const game = useGameStore.getState();
-    const token = useUserStore.getState().token!;
     const piece = game.pieces.find(piece => piece.id === pieceID);
     if (!piece || piece.piece[0] !== (game.currentTurn === 'white' ? 'w' : 'b')) return;
 
@@ -61,7 +60,7 @@ export async function submitGameMove(
         ...(preview && { pieces: preview.pieces, currentTurn: preview.currentTurn, lastMove: preview.lastMove }),
     });
     try {
-        const response = await makeMove(token, { gameId, pieceID, targetSquare, promotion });
+        const response = await makeMove({ gameId, pieceID, targetSquare, promotion });
         // A socket update (including a bot reply) can arrive before the HTTP response.
         if (isCurrent() && useGameStore.getState().revision === game.revision) {
             game.setGame(mapServerGameToClientGame(response.game));

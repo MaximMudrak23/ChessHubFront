@@ -36,7 +36,7 @@ const load = value => useGameStore.getState().setGame(mapServerGameToClientGame(
 function setup(t, plies = 2) {
     t.mock.method(socket, 'connect', () => socket);
     t.mock.method(socket, 'disconnect', () => socket);
-    useUserStore.getState().setAuth({ id: ownId }, 'test-jwt');
+    useUserStore.getState().setAuth({ id: ownId });
     useGameStore.getState().clearGame();
     load(game(plies));
 }
@@ -129,7 +129,8 @@ test('move response updates authoritative board with real IDs; pending request b
     const pending = deferred();
     const request = t.mock.method(globalThis, 'fetch', (url, options) => {
         assert.equal(new URL(url).pathname, '/game/move');
-        assert.equal(options.headers.Authorization, 'Bearer test-jwt');
+        assert.equal(options.headers.has('Authorization'), false);
+        assert.equal(options.credentials, 'include');
         assert.deepEqual(JSON.parse(options.body), { gameId: id, pieceID: 'server-g1', targetSquare: 'f3' });
         return pending.promise;
     });

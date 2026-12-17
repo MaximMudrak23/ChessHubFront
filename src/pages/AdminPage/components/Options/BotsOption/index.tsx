@@ -9,18 +9,18 @@ import type { AdminBot, CreateBotData } from '@/api/adminApi'
 import { useUserStore } from '@/store/userStore'
 
 export default function BotsOption() {
-    const token = useUserStore(s => s.token);
+    const activeSessionVersion = useUserStore(s => s.isAuth ? s.sessionVersion : 0);
     const [value, setValue] = useState('');
     const [isOpen, setIsOpen] = useState(false);
     const [editingBot, setEditingBot] = useState<AdminBot | null>(null);
     const [bots, setBots] = useState<AdminBot[]>([]);
 
     useEffect(() => {
-        if (!token) return;
+        if (!activeSessionVersion) return;
 
         const loadBots = async () => {
             try {
-                const data = await getAdminBots(token);
+                const data = await getAdminBots();
                 setBots(data.bots);
             } catch (error) {
                 console.log(error);
@@ -28,30 +28,30 @@ export default function BotsOption() {
         }
 
         loadBots();
-    }, [token]);
+    }, [activeSessionVersion]);
 
     const handleSaveBot = async (data: CreateBotData) => {
-        if (!token) throw new Error('Please sign in again');
+        if (!activeSessionVersion) throw new Error('Please sign in again');
 
         if (editingBot) {
-            const res = await updateAdminBot(token, editingBot.id, {
+            const res = await updateAdminBot(editingBot.id, {
                 name: data.name !== editingBot.name ? data.name : undefined,
                 avatarFile: data.avatarFile,
             });
             setBots(prev => prev.map(bot => bot.id === editingBot.id ? res.bot : bot));
         } else {
-            const res = await createAdminBot(token, data);
+            const res = await createAdminBot(data);
             setBots(prev => [res.bot, ...prev]);
         }
     }
 
     const handleToggleBotStatus = async (bot: AdminBot) => {
-        if (!token) return;
+        if (!activeSessionVersion) return;
 
         try {
             const data = bot.status === 'disabled'
-                ? await activateAdminBot(token, bot.id)
-                : await disableAdminBot(token, bot.id);
+                ? await activateAdminBot(bot.id)
+                : await disableAdminBot(bot.id);
 
             setBots(prev =>
                 prev.map(item =>
@@ -122,13 +122,13 @@ export default function BotsOption() {
                             setIsOpen(true);
                         }}
                         onDelete={async () => {
-                            if (!token) return;
+                            if (!activeSessionVersion) return;
 
                             const confirmed = confirm(`Delete bot "${bot.name}"?`);
                             if (!confirmed) return;
 
                             try {
-                                await deleteAdminBot(token, bot.id);
+                                await deleteAdminBot(bot.id);
                                 setBots(prev => prev.filter(item => item.id !== bot.id));
                             } catch (error) {
                                 alert('You cannot delete this bot while it has an active game');

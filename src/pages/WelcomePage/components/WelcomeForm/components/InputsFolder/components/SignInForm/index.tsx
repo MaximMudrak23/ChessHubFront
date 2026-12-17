@@ -3,7 +3,7 @@ import Input from '@/components/UI/Input'
 import Button from '@/components/UI/Button'
 import { motion } from 'framer-motion'
 
-type SignIn = { email: string; password: string }
+type SignIn = { login: string; password: string }
 
 type Props = {
     signIn: SignIn;
@@ -27,9 +27,10 @@ export default function SignInForm({ signIn, setSignIn, onSubmit }: Props) {
                 id='signin-login'
                 variant='grey'
                 animation='fluid-gradient'
-                placeholderText='Email'
-                value={signIn.email}
-                onChangeHandler={v => setSignIn(x => ({ ...x, email: v }))}
+                placeholderText='Login'
+                autoComplete='username'
+                value={signIn.login}
+                onChangeHandler={v => setSignIn(x => ({ ...x, login: v }))}
                 styleProps={{ width: '75%', height: '64px', borderRadius: '5px 5px 0 0' }}
             />
 
@@ -40,7 +41,8 @@ export default function SignInForm({ signIn, setSignIn, onSubmit }: Props) {
                 variant='grey'
                 animation='fluid-gradient'
                 placeholderText='Password'
-                isHidden
+                isPassword
+                autoComplete='current-password'
                 styleProps={{ width: '75%', height: '64px', borderRadius: '5px 5px 0 0' }}
             />
 

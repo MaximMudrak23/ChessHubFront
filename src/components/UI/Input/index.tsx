@@ -17,14 +17,15 @@ type Props = {
     variant: Variant;
     animation?: Animation;
     placeholderText?: string;
-    isHidden?: boolean;
+    isPassword?: boolean;
+    autoComplete?: string;
 
     className?: string;
     styleProps?: React.CSSProperties;
 }
 
 export default function Input(propsOBJ: Props) {
-    const [isPasswordVisible, setIsPasswordVisible] = useState<boolean>(true);
+    const [isPasswordVisible, setIsPasswordVisible] = useState(false);
     return (
         <div
             className={clsx(
@@ -34,26 +35,28 @@ export default function Input(propsOBJ: Props) {
             )}
             style={propsOBJ.styleProps}
         >
-            {propsOBJ.isHidden && <div
-                className={`${s.eyeIconBlock} ${isPasswordVisible && s.show}`}
-                onClick={() => setIsPasswordVisible(x => !x)}
-            >
-                <img src={SVG.eye} alt="(Show | Hide) Password" />
-            </div>}
-
             <input
                 id={propsOBJ.id}
                 name={propsOBJ.name}
-                autoComplete='off'
+                autoComplete={propsOBJ.autoComplete ?? 'off'}
                 className={clsx(
                     s.input,
                     s[`input--${propsOBJ.variant}`],
                 )}
                 placeholder={propsOBJ.placeholderText}
-                type={isPasswordVisible ? 'text' : 'password'}
+                type={propsOBJ.isPassword && !isPasswordVisible ? 'password' : 'text'}
                 value={propsOBJ.value}
                 onChange={(e)=>propsOBJ.onChangeHandler(e.target.value)}
             />
+
+            {propsOBJ.isPassword && <button
+                type="button"
+                aria-label={isPasswordVisible ? "Hide password" : "Show password"}
+                className={`${s.eyeIconBlock} ${isPasswordVisible && s.show}`}
+                onClick={() => setIsPasswordVisible(x => !x)}
+            >
+                <img src={SVG.eye} alt="" />
+            </button>}
         </div>
     )
 }

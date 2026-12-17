@@ -120,10 +120,10 @@ return originalFetch(url, options);
 };
 window.__update = game => { window.__server = game; socket.emitEvent(['game:update',game]); };
 window.__reconnect = () => { socket.connected=false; socket.emitEvent(['disconnect','transport close']); socket.connected=true; socket.emitEvent(['connect']); };
-window.__login = (userId = ownId) => useUserStore.getState().setAuth(getProfile(userId),'test-jwt');
+window.__login = (userId = ownId) => useUserStore.getState().setAuth(getProfile(userId));
 window.__state = () => useGameStore.getState();
 const { user } = await me('test-jwt');
-useUserStore.getState().setAuth(user, 'test-jwt');
+useUserStore.getState().setAuth(user);
 function RouterControl() { window.__navigate = useNavigate(); return null; }
 const root = ReactDOM.createRoot(document.getElementById('root'));
 let visit = 0;

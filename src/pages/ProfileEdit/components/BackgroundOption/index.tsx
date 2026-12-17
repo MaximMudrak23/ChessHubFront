@@ -8,7 +8,7 @@ import type { ProfileBackground } from '@/types/user.types'
 
 export default function BackgroundOption() {
     const user = useUserStore(s => s.user);
-    const token = useUserStore(s => s.token);
+    const activeSessionVersion = useUserStore(s => s.isAuth ? s.sessionVersion : 0);
     const setUser = useUserStore(s => s.setUser);
 
     const [previewBackground, setPreviewBackground] = useState<ProfileBackground | null>(null);
@@ -19,12 +19,12 @@ export default function BackgroundOption() {
         setPreviewBackground(user.profileBackground || null);
     }, [user]);
 
-    if (!user || !token) return null;
+    if (!user || !activeSessionVersion) return null;
 
     const availableBackgrounds = user.unlockedProfileBackgrounds || [];
 
     const handleSave = async () => {
-        const data = await updateBackground(token, {
+        const data = await updateBackground({
             profileBackground: previewBackground,
         });
 

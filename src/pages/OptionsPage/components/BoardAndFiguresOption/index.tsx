@@ -23,7 +23,7 @@ export default function BoardAndFiguresOption() {
     const selectedBackground = useUserStore(s => s.backgroundOverride);
     const setSelectedBackground = useUserStore(s => s.setBackgroundOverride);
     const user = useUserStore(s => s.user);
-    const token = useUserStore(s => s.token);
+    const activeSessionVersion = useUserStore(s => s.isAuth ? s.sessionVersion : 0);
 
     useEffect(() => {
         return () => setSelectedBackground(null);
@@ -64,7 +64,7 @@ export default function BoardAndFiguresOption() {
     };
 
     const handleSave = async () => {
-        if (!user || !token || isSaving || !hasChanges) return;
+        if (!user || !activeSessionVersion || isSaving || !hasChanges) return;
 
         setIsSaving(true);
         setSaveError('');
@@ -164,7 +164,7 @@ export default function BoardAndFiguresOption() {
                     variant='green'
                     animation='white-hover'
                     styleProps={{background: '#36552C'}}
-                    active={!isSaving && hasChanges && Boolean(user && token)}
+                    active={!isSaving && hasChanges && Boolean(user && activeSessionVersion)}
                     onClick={handleSave}
                 />
             </div>

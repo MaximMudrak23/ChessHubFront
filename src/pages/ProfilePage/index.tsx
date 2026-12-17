@@ -22,7 +22,7 @@ export default function ProfilePage() {
     const { id } = useParams();
 
     const myUser = useUserStore(s => s.user);
-    const token = useUserStore(s => s.token);
+    const activeSessionVersion = useUserStore(s => s.isAuth ? s.sessionVersion : 0);
 
     const session = getSocketSessionVersion();
     const [loadedProfile, setLoadedProfile] = useState<{ id: string; session: number; user: User } | null>(null);
@@ -32,13 +32,13 @@ export default function ProfilePage() {
     const activeGameId = activeGame && activeGame.id === id && activeGame.session === session ? activeGame.gameId : null;
 
     useEffect(() => {
-        if (!id || !myUser || !token || id === myUser.id || !isObjectId(id)) return;
+        if (!id || !myUser || !activeSessionVersion || id === myUser.id || !isObjectId(id)) return;
         let active = true;
         const currentSession = getSocketSessionVersion();
 
         const loadUser = async () => {
             try {
-                const data = await getPlayerById(token, id);
+                const data = await getPlayerById(id);
                 if (active && currentSession === getSocketSessionVersion()) {
                     setLoadedProfile({ id, session: currentSession, user: data.user });
                 }
@@ -49,10 +49,10 @@ export default function ProfilePage() {
 
         loadUser();
         return () => { active = false; };
-    }, [id, myUser, token]);
+    }, [id, myUser, activeSessionVersion]);
 
     useEffect(() => {
-        if (!id || !token || !isObjectId(id)) return;
+        if (!id || !activeSessionVersion || !isObjectId(id)) return;
         const currentSession = getSocketSessionVersion();
 
         return subscribeToSocketState<string | null>({
@@ -60,13 +60,13 @@ export default function ProfilePage() {
             join: () => { socket.emit('player:watch', id); },
             leave: () => { socket.emit('player:unwatch', id); },
             loadSnapshot: async () => {
-                const data = await getPlayerActiveGame(token, id);
+                const data = await getPlayerActiveGame(id);
                 return data.game?._id ?? null;
             },
             accepts: gameId => gameId === null || (typeof gameId === 'string' && isObjectId(gameId)),
             onUpdate: gameId => setActiveGame({ id, session: currentSession, gameId }),
         });
-    }, [id, token, myUser?.id]);
+    }, [id, activeSessionVersion, myUser?.id]);
 
     if (!profileUser || !myUser) return null;
 

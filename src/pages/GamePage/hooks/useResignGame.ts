@@ -3,7 +3,7 @@ import { useGameStore } from '@/store/gameStore';
 import { useUserStore } from '@/store/userStore';
 
 export function useResignGame() {
-    const token = useUserStore(s => s.token);
+    const activeSessionVersion = useUserStore(s => s.isAuth ? s.sessionVersion : 0);
     const user = useUserStore(s => s.user);
     const setUser = useUserStore(s => s.setUser);
 
@@ -17,19 +17,19 @@ export function useResignGame() {
         : null;
 
     const canResign = Boolean(
-        token &&
+        activeSessionVersion &&
         gameId &&
         currentPlayer &&
         gameStatus === 'playing'
     );
 
     async function resignGame() {
-        if (!canResign || !token || !gameId || !currentPlayer) return;
+        if (!canResign || !activeSessionVersion || !gameId || !currentPlayer) return;
 
         const winner = currentPlayer.side === 'white' ? 'black' : 'white';
 
         try {
-            const data = await finishGame(token, {
+            const data = await finishGame({
                 gameId,
                 winner,
                 finishedReason: 'resignation',

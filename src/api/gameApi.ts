@@ -1,5 +1,6 @@
 import type { PromotionPiece, Square } from '@/pages/GamePage/components/ChessBoard/utils/types/chess.types';
 import type { GameHistoryResponse } from '@/types/gameHistory.types';
+import { apiFetch } from './apiFetch';
 import { API_URL } from './config';
 import type { ServerGame } from '@/utils/mapServerGameToClientGame';
 import type { GameStatus } from '@/pages/GamePage/components/ChessBoard/utils/types/chess.types';
@@ -15,13 +16,11 @@ export class GameMoveError extends Error {
 }
 
 export async function getGameHistory(
-    token: string,
     page = 1,
     limit = 20,
     signal?: AbortSignal,
 ): Promise<GameHistoryResponse> {
-    const res = await fetch(`${API_URL}/game/history?page=${page}&limit=${limit}`, {
-        headers: { Authorization: `Bearer ${token}` },
+    const res = await apiFetch(`/game/history?page=${page}&limit=${limit}`, {
         signal,
     });
 
@@ -32,11 +31,10 @@ export async function getGameHistory(
     return res.json();
 }
 
-export async function findGame(token: string, mode: GameMode) {
-    const res = await fetch(`${API_URL}/game/find`, {
+export async function findGame(mode: GameMode) {
+    const res = await apiFetch(`/game/find`, {
         method: 'POST',
         headers: {
-            Authorization: `Bearer ${token}`,
             'Content-Type': 'application/json',
         },
         body: JSON.stringify({ mode }),
@@ -49,13 +47,8 @@ export async function findGame(token: string, mode: GameMode) {
     return res.json();
 }
 
-export async function cancelSearch(token: string) {
-    const res = await fetch(`${API_URL}/game/cancel-search`, {
-        method: 'POST',
-        headers: {
-            Authorization: `Bearer ${token}`,
-        },
-    });
+export async function cancelSearch() {
+    const res = await apiFetch(`/game/cancel-search`, { method: 'POST' });
 
     if (!res.ok) {
         throw new Error('Failed to cancel search');
@@ -65,7 +58,6 @@ export async function cancelSearch(token: string) {
 }
 
 export async function finishGame(
-    token: string,
     data: {
         gameId: string;
         winner: 'white' | 'black' | 'draw';
@@ -73,11 +65,10 @@ export async function finishGame(
         moves: unknown[];
     }
 ) {
-    const res = await fetch(`${API_URL}/game/finish`, {
+    const res = await apiFetch(`/game/finish`, {
         method: 'POST',
         headers: {
             'Content-Type': 'application/json',
-            Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify(data),
     });
@@ -99,12 +90,8 @@ export async function getGameById(id: string) {
     return res.json();
 }
 
-export async function getActiveGame(token: string) {
-    const res = await fetch(`${API_URL}/game/active-game`, {
-        headers: {
-            Authorization: `Bearer ${token}`,
-        },
-    });
+export async function getActiveGame() {
+    const res = await apiFetch(`/game/active-game`);
 
     if (!res.ok) {
         throw new Error('Failed to get active game');
@@ -114,7 +101,6 @@ export async function getActiveGame(token: string) {
 }
 
 export async function makeMove(
-    token: string,
     data: {
         gameId: string;
         pieceID: string;
@@ -122,11 +108,10 @@ export async function makeMove(
         promotion?: PromotionPiece;
     }
 ): Promise<{ game: ServerGame; gameStatus: GameStatus }> {
-    const res = await fetch(`${API_URL}/game/move`, {
+    const res = await apiFetch(`/game/move`, {
         method: 'POST',
         headers: {
             'Content-Type': 'application/json',
-            Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify(data),
     });
@@ -139,12 +124,8 @@ export async function makeMove(
     return res.json();
 }
 
-export async function getSearchStatus(token: string) {
-    const res = await fetch(`${API_URL}/game/search-status`, {
-        headers: {
-            Authorization: `Bearer ${token}`,
-        },
-    });
+export async function getSearchStatus() {
+    const res = await apiFetch(`/game/search-status`);
 
     if (!res.ok) {
         throw new Error('Failed to get search status');

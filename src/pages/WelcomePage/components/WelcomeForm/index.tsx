@@ -6,13 +6,13 @@ import InputsFolder from './components/InputsFolder';
 
 export type SelectedTab = 'signin' | 'signup';
 
-export default function WelcomeForm() {
-    const [selectedTab, setSelectedTab] = useState<SelectedTab>('signin');
+export default function WelcomeForm({ inactive }: { inactive: boolean }) {
+    const [selectedTab, setSelectedTab] = useState<SelectedTab>('signup');
     return (
-        <section className={s.welcome_form}>
+        <section className={s.welcome_form} inert={inactive}>
             <LogoFolder />
             <TabsFolder tab={selectedTab} changeTab={setSelectedTab} />
-            <InputsFolder selectedTab={selectedTab} changeTab={setSelectedTab} />
+            <InputsFolder selectedTab={selectedTab} />
         </section>
     )
 }

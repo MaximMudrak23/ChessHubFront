@@ -71,9 +71,8 @@ function setup(t) {
     t.after(() => useUserStore.getState().logout());
     return operations;
 }
-function login(token = 'jwt-a', id = ownId) {
-    localStorage.setItem('token', token);
-    useUserStore.getState().setAuth({ id }, token);
+function login(id = ownId) {
+    useUserStore.getState().setAuth({ id });
 }
 function game(id = gameId, currentTurn = 'white') {
     return {
@@ -84,29 +83,29 @@ function game(id = gameId, currentTurn = 'white') {
     };
 }
 
-test('login, token rotation and account changes replace the session; logout omits auth.token', t => {
+test('relogin and account changes reset socket state and use only a public user ID', t => {
     const operations = setup(t);
     login();
-    assert.deepEqual(operations.slice(-2), [['disconnect'], ['connect', { token: 'jwt-a' }]]);
+    assert.deepEqual(operations.slice(-2), [['disconnect'], ['connect', { userId: ownId }]]);
     const version = getSocketSessionVersion();
     open();
     socket.sendBuffer.push({ type: 2, data: ['player:watch', otherId] });
     socket.receiveBuffer.push(['match:found', gameId]);
-    login('jwt-b');
+    login();
     assert.deepEqual(socket.sendBuffer, []);
     assert.deepEqual(socket.receiveBuffer, []);
     assert.ok(getSocketSessionVersion() > version);
-    assert.deepEqual(operations.slice(-2), [['disconnect'], ['connect', { token: 'jwt-b' }]]);
-    login('jwt-c', otherId);
-    assert.deepEqual(operations.slice(-2), [['disconnect'], ['connect', { token: 'jwt-c' }]]);
+    assert.deepEqual(operations.slice(-2), [['disconnect'], ['connect', { userId: ownId }]]);
+    login(otherId);
+    assert.deepEqual(operations.slice(-2), [['disconnect'], ['connect', { userId: otherId }]]);
     useUserStore.getState().logout();
     assert.deepEqual(socket.auth, {});
     assert.equal(Object.hasOwn(socket.auth, 'token'), false);
     assert.equal(operations.at(-1)[0], 'disconnect');
-    assert.equal(socket.io.opts.query, undefined, 'JWT is not added to the URL');
+    assert.equal(socket.io.opts.query, undefined, 'No credentials are added to the URL');
 });
 
-test('Unauthorized and expired server sessions require login without reconnecting the rejected JWT', t => {
+test('Unauthorized and expired server sessions require login without reconnecting the rejected session', t => {
     const operations = setup(t);
     login();
     useMatchmakingStore.getState().startSearch();
@@ -117,15 +116,15 @@ test('Unauthorized and expired server sessions require login without reconnectin
     assert.equal(useGameStore.getState().gameId, null);
     assert.equal(localStorage.getItem('token'), null);
     assert.equal(operations.filter(([event]) => event === 'connect').length, 1);
-    login('valid-new-jwt');
+    login();
     open();
     socket.connected = false;
     receive('disconnect', 'io server disconnect');
-    assert.equal(useUserStore.getState().token, null);
+    assert.equal(useUserStore.getState().isAuth, false);
     assert.deepEqual(socket.auth, {});
     assert.equal(operations.filter(([event]) => event === 'connect').length, 2);
-    login('valid-after-expiry');
-    assert.deepEqual(operations.at(-1), ['connect', { token: 'valid-after-expiry' }]);
+    login();
+    assert.deepEqual(operations.at(-1), ['connect', { userId: ownId }]);
 });
 
 test('foreign profile watches keep live Spectate state over stale HTTP and resynchronize after reconnect', async t => {
@@ -136,7 +135,8 @@ test('foreign profile watches keep live Spectate state over stale HTTP and resyn
     let requests = 0;
     t.mock.method(globalThis, 'fetch', (url, options) => {
         assert.equal(new URL(url).pathname, `/players/active-game/${otherId}`);
-        assert.equal(options.headers.Authorization, 'Bearer jwt-a');
+        assert.equal(options.headers.has('Authorization'), false);
+        assert.equal(options.credentials, 'include');
         requests += 1;
         return requests === 1 ? first.promise : Promise.resolve(json({ game: null }));
     });
@@ -145,7 +145,7 @@ test('foreign profile watches keep live Spectate state over stale HTTP and resyn
         event: 'player:active-game:update',
         join: () => socket.emit('player:watch', otherId),
         leave: () => socket.emit('player:unwatch', otherId),
-        loadSnapshot: async () => (await getPlayerActiveGame('jwt-a', otherId)).game?._id ?? null,
+        loadSnapshot: async () => (await getPlayerActiveGame(otherId)).game?._id ?? null,
         onUpdate: id => states.push(id),
     });
     t.after(stop);
@@ -225,7 +225,7 @@ test('route cleanup and account replacement reject pending snapshots and old-ses
     stopOldRoute();
     const stopOldAccount = subscribeToSocketState(options);
     t.after(stopOldAccount);
-    login('jwt-b', otherId);
+    login(otherId);
     responses[0].resolve(game());
     responses[1].resolve(game());
     receive('game:update', game());
@@ -243,14 +243,15 @@ test('search waits for connection, joins own room before HTTP, cancels and rejec
         if (path === '/game/cancel-search') return Promise.resolve(json({}));
         assert.equal(path, '/game/find');
         assert.equal(options.method, 'POST');
-        assert.equal(options.headers.Authorization, 'Bearer jwt-a');
+        assert.equal(options.headers.has('Authorization'), false);
+        assert.equal(options.credentials, 'include');
         assert.deepEqual(JSON.parse(options.body), { mode: 'blitz' });
         assert.equal(socket.listeners('match:found').length, 1);
         assert.deepEqual(operations.at(-1), ['matchmaking:join', ownId]);
         return response.promise;
     });
     const onFound = t.mock.fn();
-    const stop = watchMatchmaking(ownId, 'jwt-a', onFound);
+    const stop = watchMatchmaking(ownId, onFound);
     t.after(stop);
     useMatchmakingStore.getState().startSearch('blitz');
     assert.equal(fetch.mock.callCount(), 0);
@@ -259,7 +260,7 @@ test('search waits for connection, joins own room before HTTP, cancels and rejec
     t.mock.timers.tick(9000);
     assert.equal(fetch.mock.callCount(), 1, 'Polling does not overlap an unfinished search request');
     useMatchmakingStore.getState().clearMatchmaking();
-    await cancelSearch('jwt-a');
+    await cancelSearch();
     response.resolve(json({ status: 'matched', game: { _id: gameId } }));
     await setImmediate();
     assert.equal(onFound.mock.callCount(), 0);
@@ -273,7 +274,7 @@ test('match:found navigates once; reconnect rejoins own search without duplicati
     open();
     const fetch = t.mock.method(globalThis, 'fetch', async () => json({ status: 'searching', eloRange: 100 }));
     const onFound = t.mock.fn();
-    const stop = watchMatchmaking(ownId, 'jwt-a', onFound);
+    const stop = watchMatchmaking(ownId, onFound);
     t.after(stop);
     useMatchmakingStore.getState().startSearch();
     await setImmediate();
@@ -307,13 +308,14 @@ test('new socket status wins over pending search-status HTTP, which is fetched a
     let requests = 0;
     t.mock.method(globalThis, 'fetch', (url, options) => {
         assert.equal(new URL(url).pathname, '/game/search-status');
-        assert.equal(options.headers.Authorization, 'Bearer jwt-a');
+        assert.equal(options.headers.has('Authorization'), false);
+        assert.equal(options.credentials, 'include');
         requests += 1;
         return requests === 1 ? first.promise : Promise.resolve(json({ searching: false, eloRange: null }));
     });
     const stop = subscribeToSocketState({
         event: 'matchmaking:status:update',
-        loadSnapshot: () => getSearchStatus('jwt-a'),
+        loadSnapshot: () => getSearchStatus(),
         getSnapshotVersion: () => useMatchmakingStore.getState().revision,
         onUpdate: status => useMatchmakingStore.getState().setSearchStatus(status),
     });
@@ -334,9 +336,9 @@ test('new socket status wins over pending search-status HTTP, which is fetched a
 test('HTTP failures reject snapshots; subscription IDs follow the ObjectId contract', async t => {
     setup(t);
     t.mock.method(globalThis, 'fetch', async () => Response.json({ message: 'Forbidden' }, { status: 403 }));
-    await assert.rejects(getPlayerActiveGame('jwt-a', otherId), /Failed to get player active game/);
+    await assert.rejects(getPlayerActiveGame(otherId), /Failed to get player active game/);
     await assert.rejects(getGameById(gameId), /Failed to get game/);
-    await assert.rejects(getSearchStatus('jwt-a'), /Failed to get search status/);
+    await assert.rejects(getSearchStatus(), /Failed to get search status/);
     assert.equal(isObjectId(gameId), true);
     assert.equal(isObjectId('ABCDEF0123456789ABCDEF01'), true);
     assert.equal(isObjectId(''), false);
@@ -352,7 +354,7 @@ test('a new personal status invalidates a pending HTTP match result', async t =>
     const response = deferred();
     t.mock.method(globalThis, 'fetch', () => response.promise);
     const onFound = t.mock.fn();
-    const stop = watchMatchmaking(ownId, 'jwt-a', onFound);
+    const stop = watchMatchmaking(ownId, onFound);
     t.after(stop);
     useMatchmakingStore.getState().startSearch();
     useMatchmakingStore.getState().setSearchStatus({ searching: true, eloRange: 250 });
@@ -375,14 +377,14 @@ test('an immediate HTTP match is handled after subscribing, and old-account sear
         return json({ status: 'matched', game: { _id: gameId } });
     });
     const onFound = t.mock.fn();
-    const stop = watchMatchmaking(ownId, 'jwt-a', onFound);
+    const stop = watchMatchmaking(ownId, onFound);
     t.after(stop);
     useMatchmakingStore.getState().startSearch();
     await setImmediate();
     assert.deepEqual(onFound.mock.calls[0].arguments, [gameId, true]);
     assert.equal(useMatchmakingStore.getState().isSearching, false);
     useMatchmakingStore.getState().startSearch();
-    login('jwt-b', otherId);
+    login(otherId);
     assert.equal(useMatchmakingStore.getState().isSearching, false);
 });
 
@@ -414,7 +416,7 @@ test('reconnect does not restart a search cancelled on the server while disconne
     login();
     open();
     const fetch = t.mock.method(globalThis, 'fetch', async () => json({ status: 'searching', eloRange: 100 }));
-    const stop = watchMatchmaking(ownId, 'jwt-a', t.mock.fn());
+    const stop = watchMatchmaking(ownId, t.mock.fn());
     t.after(stop);
     useMatchmakingStore.getState().startSearch();
     await setImmediate();

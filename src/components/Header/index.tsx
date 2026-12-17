@@ -41,7 +41,7 @@ function SearchElapsedTime({ searchStartedAt }: { searchStartedAt: number | null
 
 export default function Header() {
     const user = useUserStore(s => s.user);
-    const token = useUserStore(s => s.token);
+    const activeSessionVersion = useUserStore(s => s.isAuth ? s.sessionVersion : 0);
     
     const isSearching = useMatchmakingStore(s => s.isSearching);
     const eloRange = useMatchmakingStore(s => s.eloRange);
@@ -71,11 +71,11 @@ export default function Header() {
     }, [width]);
 
     useEffect(() => {
-        if (!user?.id || !token) return;
+        if (!user?.id || !activeSessionVersion) return;
 
         return subscribeToSocketState<SearchStatus>({
             event: 'matchmaking:status:update',
-            loadSnapshot: () => getSearchStatus(token),
+            loadSnapshot: () => getSearchStatus(),
             getSnapshotVersion: () => useMatchmakingStore.getState().revision,
             canApplySnapshot: () => !useMatchmakingStore.getState().isStartingSearch,
             onUpdate: data => {
@@ -84,7 +84,7 @@ export default function Header() {
                 setSearchStatus(data);
             },
         });
-    }, [user?.id, token, setSearchStatus]);
+    }, [user?.id, activeSessionVersion, setSearchStatus]);
     return (
         <>
             <header className={s.header}>

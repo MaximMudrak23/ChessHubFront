@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import { after, test } from 'node:test';
-import { setImmediate } from 'node:timers/promises';
 import { createServer } from 'vite';
 
 const server = await createServer({
@@ -9,17 +8,13 @@ const server = await createServer({
 });
 after(() => server.close());
 
-const { login, registerStart } = await server.ssrLoadModule('/src/api/authApi.ts');
+const { login, register } = await server.ssrLoadModule('/src/api/authApi.ts');
 const { useUserStore } = await server.ssrLoadModule('/src/store/userStore.ts');
-const { pollRegisterStatus } = await server.ssrLoadModule(
-    '/src/pages/WelcomePage/components/WelcomeForm/components/InputsFolder/components/SignUpWaitingEmail/pollRegisterStatus.ts'
-);
-
-const email = 'player+chess@example.com';
+const username = 'chess_player';
 const password = 'test-password';
 const key = 'test-invite';
-const user = { id: 'test-user', email };
-const auth = { token: 'test-token', user };
+const user = { id: 'test-user', login: username };
+const auth = { user };
 
 function json(data, status = 200) {
     return Response.json(data, { status });
@@ -31,12 +26,12 @@ test('only authentication can set the current role, and stale user updates canno
     const admin = { id: 'admin-account', name: 'Admin', role: 'admin' };
     const player = { id: 'player-account', name: 'Player', role: 'user' };
 
-    store.setAuth(admin, 'admin-token');
+    store.setAuth(admin);
     store.logout();
     store.setUser(admin);
     assert.equal(useUserStore.getState().user, null);
 
-    store.setAuth(player, 'player-token');
+    store.setAuth(player);
     store.setUser(admin);
     assert.deepEqual(useUserStore.getState().user, player);
 
@@ -44,120 +39,28 @@ test('only authentication can set the current role, and stale user updates canno
     assert.deepEqual(useUserStore.getState().user, { ...player, name: 'Updated player' });
 });
 
-async function tick(t, milliseconds = 3000) {
-    t.mock.timers.tick(milliseconds);
-    await setImmediate();
-}
+test('registration returns the new session immediately and sign-in uses the login', async t => {
+    const fetch = t.mock.method(globalThis, 'fetch', async url =>
+        url.endsWith('/register') ? json(auth, 201) : json({ message: 'Login success', ...auth }));
 
-test('email registration waits for verification, stops polling, then logs in separately', async t => {
-    t.mock.timers.enable({ apis: ['setTimeout'] });
-    const responses = [
-        json({ message: 'Verification email sent' }),
-        json({ verified: false }),
-        json({ verified: true }),
-        json({ message: 'Login success', ...auth }),
-    ];
-    const fetch = t.mock.method(globalThis, 'fetch', async () => {
-        assert.ok(responses.length, 'Unexpected extra request');
-        return responses.shift();
-    });
-    const onVerified = t.mock.fn();
+    assert.deepEqual(await register(username, password, key), auth);
+    assert.deepEqual(await login(username, password), { message: 'Login success', ...auth });
 
-    assert.deepEqual(await registerStart(email, password, key), {
-        message: 'Verification email sent',
-    });
-    const registration = fetch.mock.calls[0].arguments;
-    assert.equal(new URL(registration[0]).pathname, '/auth/register/start');
-    assert.equal(registration[1].method, 'POST');
-    assert.deepEqual(JSON.parse(registration[1].body), { email, password, key });
-
-    const stop = pollRegisterStatus(email, onVerified);
-    t.after(stop);
-    await tick(t);
-    assert.equal(onVerified.mock.callCount(), 0);
-
-    const statusRequest = fetch.mock.calls[1].arguments;
-    assert.equal(new URL(statusRequest[0]).pathname, '/auth/register/status');
-    assert.equal(new URL(statusRequest[0]).searchParams.get('email'), email);
-    assert.equal(statusRequest[1], undefined, 'Status uses GET without credentials in the body');
-
-    await tick(t);
-    assert.equal(onVerified.mock.callCount(), 1);
-    assert.deepEqual(onVerified.mock.calls[0].arguments, []);
-    await tick(t, 30_000);
-    assert.equal(fetch.mock.callCount(), 3, 'Verification must stop polling and must not call login');
-
-    assert.deepEqual(await login(email, password), { message: 'Login success', ...auth });
-    const signIn = fetch.mock.calls[3].arguments;
-    assert.equal(new URL(signIn[0]).pathname, '/auth/login');
+    const [signUp, signIn] = fetch.mock.calls.map(call => call.arguments);
+    assert.deepEqual([new URL(signUp[0]).pathname, new URL(signIn[0]).pathname], ['/auth/register', '/auth/login']);
+    assert.equal(signUp[1].method, 'POST');
     assert.equal(signIn[1].method, 'POST');
-    assert.equal(signIn[1].headers['Content-Type'], 'application/json');
-    assert.deepEqual(JSON.parse(signIn[1].body), { email, password });
-});
-
-test('registration without email verification preserves the 201 token and user', async t => {
-    t.mock.method(globalThis, 'fetch', async () => json({ message: 'User created', ...auth }, 201));
-
-    assert.deepEqual(await registerStart(email, password, key), {
-        message: 'User created',
-        ...auth,
-    });
-});
-
-test('stopping polling cancels the next request', async t => {
-    t.mock.timers.enable({ apis: ['setTimeout'] });
-    const fetch = t.mock.method(globalThis, 'fetch', async () => json({ verified: false }));
-    const onVerified = t.mock.fn();
-    const stop = pollRegisterStatus(email, onVerified);
-    t.after(stop);
-
-    await tick(t);
-    stop();
-    await tick(t, 30_000);
-    assert.equal(fetch.mock.callCount(), 1);
-    assert.equal(onVerified.mock.callCount(), 0);
-});
-
-test('a pending request cannot open sign-in after polling is stopped', async t => {
-    t.mock.timers.enable({ apis: ['setTimeout'] });
-    let resolveRequest;
-    const fetch = t.mock.method(globalThis, 'fetch', () => new Promise(resolve => {
-        resolveRequest = resolve;
-    }));
-    const onVerified = t.mock.fn();
-    const stop = pollRegisterStatus(email, onVerified);
-    t.after(stop);
-
-    await tick(t);
-    await tick(t, 30_000);
-    assert.equal(fetch.mock.callCount(), 1, 'Slow status requests must not overlap');
-    stop();
-    resolveRequest(json({ verified: true }));
-    await setImmediate();
-    await tick(t, 30_000);
-    assert.equal(onVerified.mock.callCount(), 0);
-    assert.equal(fetch.mock.callCount(), 1);
-});
-
-test('polling retries after a status error and stops once verified', async t => {
-    t.mock.timers.enable({ apis: ['setTimeout'] });
-    t.mock.method(console, 'log', () => {});
-    const responses = [json({ message: 'Temporary failure' }, 500), json({ verified: true })];
-    const fetch = t.mock.method(globalThis, 'fetch', async () => responses.shift());
-    const onVerified = t.mock.fn();
-    const stop = pollRegisterStatus(email, onVerified);
-    t.after(stop);
-
-    await tick(t);
-    assert.equal(onVerified.mock.callCount(), 0);
-    await tick(t);
-    assert.equal(onVerified.mock.callCount(), 1);
-    await tick(t, 30_000);
-    assert.equal(fetch.mock.callCount(), 2);
+    for (const [, options] of [signUp, signIn]) {
+        assert.equal(options.credentials, 'include');
+        assert.equal(options.headers.get('X-ChessHub-Request'), '1');
+        assert.equal(options.headers.get('Authorization'), null);
+    }
+    assert.deepEqual(JSON.parse(signUp[1].body), { login: username, password, key });
+    assert.deepEqual(JSON.parse(signIn[1].body), { login: username, password });
 });
 
 test('login reports backend errors instead of authenticating', async t => {
     t.mock.method(globalThis, 'fetch', async () => json({ message: 'Invalid credentials' }, 401));
 
-    await assert.rejects(login(email, 'wrong-password'), { message: 'Invalid credentials' });
+    await assert.rejects(login(username, 'wrong-password'), { message: 'Invalid credentials' });
 });

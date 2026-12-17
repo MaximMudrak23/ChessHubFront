@@ -23,18 +23,18 @@ type Props = {
 
 export default function GameModeOptions({ id, open, canSelectMode, selectedMode, onSelectMode }: Props) {
     const [counts, setCounts] = useState<Record<GameMode, number> | null>(null);
-    const token = useUserStore(state => state.token);
+    const activeSessionVersion = useUserStore(state => state.isAuth ? state.sessionVersion : 0);
     const userId = useUserStore(state => state.user?.id);
 
     useEffect(() => {
-        if (!open || !token || !userId) return;
+        if (!open || !activeSessionVersion || !userId) return;
         return subscribeToSocketState<Record<GameMode, number>>({
             event: 'matchmaking:counts:update',
             join: () => { socket.emit('matchmaking:counts:watch'); },
             leave: () => { socket.emit('matchmaking:counts:unwatch'); },
             onUpdate: setCounts,
         });
-    }, [open, token, userId]);
+    }, [open, activeSessionVersion, userId]);
 
     return (
         <div id={id} className={s.reveal} data-open={open} inert={!open}>

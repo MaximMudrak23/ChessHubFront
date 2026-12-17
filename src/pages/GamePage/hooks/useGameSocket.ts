@@ -9,9 +9,9 @@ import { mapServerGameToClientGame, type ServerGame } from '@/utils/mapServerGam
 
 export function useGameSocket(gameId?: string) {
     const setGame = useGameStore(s => s.setGame);
-    const token = useUserStore(s => s.token);
+    const activeSessionVersion = useUserStore(s => s.isAuth ? s.sessionVersion : 0);
     const userId = useUserStore(s => s.user?.id);
-    const subscription = useMemo(() => ({ gameId, token, userId }), [gameId, token, userId]);
+    const subscription = useMemo(() => ({ gameId, activeSessionVersion, userId }), [gameId, activeSessionVersion, userId]);
     const [loadedSubscription, setLoadedSubscription] = useState<typeof subscription | null>(null);
 
     useEffect(() => {
@@ -44,7 +44,7 @@ export function useGameSocket(gameId?: string) {
                 game.clearGame();
             }
         };
-    }, [gameId, token, userId, setGame, subscription]);
+    }, [gameId, activeSessionVersion, userId, setGame, subscription]);
 
     return loadedSubscription === subscription;
 }

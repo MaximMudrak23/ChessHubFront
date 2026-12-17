@@ -10,7 +10,7 @@ import { useUserStore } from '@/store/userStore'
 import type { User } from '@/types/user.types'
 
 export default function SearchPage() {
-    const token = useUserStore(s => s.token);
+    const activeSessionVersion = useUserStore(s => s.isAuth ? s.sessionVersion : 0);
 
     const [value, setValue] = useState('');
     const [cards, setCards] = useState<User[]>([]);
@@ -34,13 +34,13 @@ export default function SearchPage() {
     }, [value]);
 
     useEffect(() => {
-        if (!token || debouncedValue.trim() === '') return;
+        if (!activeSessionVersion || debouncedValue.trim() === '') return;
 
         const loadUsers = async () => {
             try {
                 setIsLoading(true);
 
-                const data = await searchPlayers(token, debouncedValue, currentPage, 10);
+                const data = await searchPlayers(debouncedValue, currentPage, 10);
 
                 setCards(data.users);
                 setTotalPages(data.totalPages);
@@ -54,7 +54,7 @@ export default function SearchPage() {
         }
 
         loadUsers();
-    }, [debouncedValue, currentPage, token]);
+    }, [debouncedValue, currentPage, activeSessionVersion]);
 
     return (  
         <SteamContentWrapper

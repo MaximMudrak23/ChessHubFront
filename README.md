@@ -116,3 +116,7 @@ ipconfig
 ```bash
 ipconfig getifaddr en0
 ```
+
+### Browser sessions
+
+The browser sends the API's HttpOnly cookie with HTTP and Socket.IO requests. Set the backend's `CLIENT_URL` to the frontend origin you actually open. For local use, keep the same hostname or LAN IP on both URLs even when the ports differ. For production, use HTTPS and host the frontend and API on the same site, such as `app.example.com` and `api.example.com`. Users must sign in once after switching from Bearer JWTs.

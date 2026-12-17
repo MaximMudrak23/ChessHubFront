@@ -1,112 +1,43 @@
 import type { AuthResponse } from '@/types/user.types';
-import { API_URL } from './config';
+import { apiFetch } from './apiFetch';
 
-type RegisterStartResponse =
-    | { message: 'Verification email sent' }
-    | (AuthResponse & { message: 'User created' });
-
-type RegisterStatusResponse = { verified: boolean };
-type LoginResponse = AuthResponse & { message: 'Login success' };
-
-export async function login(email: string, password: string): Promise<LoginResponse> {
-    const res = await fetch(`${API_URL}/auth/login`, {
+async function authenticate(path: '/auth/login' | '/auth/register', body: object): Promise<AuthResponse> {
+    const response = await apiFetch(path, {
         method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ email, password }),
-    });
-
-    if (!res.ok) {
-        const error = await res.json();
-        throw new Error(error.message);
-    }
-
-    return res.json();
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+    }, false);
+    if (!response.ok) throw new Error((await response.json()).message);
+    return response.json();
 }
 
-export async function register(
-    email: string,
-    password: string,
-    key: string
-): Promise<AuthResponse> {
-    const res = await fetch(`${API_URL}/auth/register`, {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ email, password, key }),
-    });
-
-    if (!res.ok) {
-        const error = await res.json();
-        throw new Error(error.message);
-    }
-
-    return res.json();
+export function login(login: string, password: string) {
+    return authenticate('/auth/login', { login, password });
 }
 
-export async function me(token: string): Promise<Omit<AuthResponse, 'token'>> {
-    const res = await fetch(`${API_URL}/auth/me`, {
-        headers: {
-            Authorization: `Bearer ${token}`,
-        },
-    });
-
-    if (!res.ok) {
-        const error = await res.json();
-        throw new Error(error.message);
-    }
-
-    return res.json();
+export function register(login: string, password: string, key: string) {
+    return authenticate('/auth/register', { login, password, key });
 }
 
-export async function registerStart(
-    email: string,
-    password: string,
-    key: string
-): Promise<RegisterStartResponse> {
-    const res = await fetch(`${API_URL}/auth/register/start`, {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ email, password, key }),
-    });
-
-    if (!res.ok) {
-        const data = await res.json();
-        throw new Error(data.message || 'Failed to start registration');
+export async function me(): Promise<AuthResponse> {
+    const response = await apiFetch('/auth/me');
+    if (!response.ok) {
+        const { message } = await response.json();
+        throw new AuthError(message, response.status);
     }
-
-    return res.json();
+    return response.json();
 }
 
-export async function getRegisterStatus(email: string): Promise<RegisterStatusResponse> {
-    const res = await fetch(
-        `${API_URL}/auth/register/status?email=${encodeURIComponent(email)}`
-    );
-
-    if (!res.ok) {
-        throw new Error('Failed to get register status');
-    }
-
-    return res.json();
+export async function logout() {
+    const response = await apiFetch('/auth/logout', { method: 'POST' });
+    if (!response.ok && response.status !== 401) throw new Error('Could not sign out. Please try again.');
 }
 
-export async function resendRegisterEmail(email: string) {
-    const res = await fetch(`${API_URL}/auth/register/resend`, {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ email }),
-    });
+export class AuthError extends Error {
+    readonly status: number;
 
-    if (!res.ok) {
-        const data = await res.json();
-        throw new Error(data.message || 'Failed to resend email');
+    constructor(message: string, status: number) {
+        super(message);
+        this.status = status;
     }
-
-    return res.json();
 }

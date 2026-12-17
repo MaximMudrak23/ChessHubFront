@@ -26,7 +26,7 @@ export type User = {
     id: string;
     isBot?: boolean;
     name: string;
-    email: string;
+    login?: string;
     elo: number;
     ratings?: GameRatings;
     role: UserRole;
@@ -56,5 +56,4 @@ export type GameplaySettings = Required<Pick<User,
 
 export type AuthResponse = {
     user: User;
-    token: string;
 }

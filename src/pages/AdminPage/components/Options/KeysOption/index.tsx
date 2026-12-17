@@ -14,33 +14,33 @@ type AdminKey = {
 };
 
 export default function KeysOption() {
-    const token = useUserStore(s => s.token);
+    const activeSessionVersion = useUserStore(s => s.isAuth ? s.sessionVersion : 0);
 
     const [value, setValue] = useState('');
     const [keys, setKeys] = useState<AdminKey[]>([]);
 
     useEffect(() => {
-        if (!token) return;
+        if (!activeSessionVersion) return;
 
         const loadKeys = async () => {
-            const data = await getAdminKeys(token);
+            const data = await getAdminKeys();
             setKeys(data.keys);
         }
 
         loadKeys();
-    }, [token]);
+    }, [activeSessionVersion]);
 
     const handleCreate = async () => {
-        if (!token) return;
+        if (!activeSessionVersion) return;
 
-        const data = await createAdminKey(token);
+        const data = await createAdminKey();
         setKeys(prev => [data.key, ...prev]);
     }
 
     const handleDelete = async (id: string) => {
-        if (!token) return;
+        if (!activeSessionVersion) return;
 
-        await deleteAdminKey(token, id);
+        await deleteAdminKey(id);
         setKeys(prev => prev.filter(key => key._id !== id));
     }
 

@@ -7,12 +7,12 @@ import type { GameplayPreferencesState } from './gameplayPreferencesStore';
 
 type UserStore = GameplayPreferencesState & {
     user: User | null;
-    token: string | null;
+    sessionVersion: number;
     isAuth: boolean;
     isLoading: boolean;
     backgroundOverride: keyof typeof BACKGROUNDS | null;
 
-    setAuth: (user: User, token: string) => void;
+    setAuth: (user: User) => void;
     setUser: (user: User) => void;
     setRatings: (ratings: GameRatings) => void;
     setBackgroundOverride: (background: keyof typeof BACKGROUNDS | null) => void;
@@ -22,22 +22,20 @@ type UserStore = GameplayPreferencesState & {
 
 export const useUserStore = create<UserStore>(set => ({
     user: null,
-    token: null,
+    sessionVersion: 0,
     isAuth: false,
     isLoading: true,
     backgroundOverride: null,
     pendingGameplay: {},
     gameplayErrors: {},
 
-    setAuth: (user, token) => set(state => ({
+    setAuth: (user) => set(state => ({
         user,
-        token,
+        sessionVersion: state.sessionVersion + 1,
         isAuth: true,
         backgroundOverride: null,
-        ...(state.user?.id !== user.id || state.token !== token ? {
-            pendingGameplay: {},
-            gameplayErrors: {},
-        } : {}),
+        pendingGameplay: {},
+        gameplayErrors: {},
     })),
 
     setUser: (user) => set(state => {
@@ -63,15 +61,15 @@ export const useUserStore = create<UserStore>(set => ({
         isLoading: false,
     }),
 
-    logout: () => set({
+    logout: () => set(state => ({
         user: null,
-        token: null,
+        sessionVersion: state.sessionVersion + 1,
         isAuth: false,
         isLoading: false,
         backgroundOverride: null,
         pendingGameplay: {},
         gameplayErrors: {},
-    }),
+    })),
 }));
 
 export const selectPieceDisplayMode = (state: UserStore) =>

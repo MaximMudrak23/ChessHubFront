@@ -1,13 +1,9 @@
-import { API_URL } from './config'
+import { apiFetch } from './apiFetch'
 import type { User } from '@/types/user.types'
 import type { EngineType } from '@/constants/engineConfig'
 
-export async function getAdminUsers(token: string): Promise<{ users: User[] }> {
-    const res = await fetch(`${API_URL}/admin/users`, {
-        headers: {
-            Authorization: `Bearer ${token}`,
-        },
-    });
+export async function getAdminUsers(): Promise<{ users: User[] }> {
+    const res = await apiFetch(`/admin/users`);
 
     if (!res.ok) {
         const error = await res.json();
@@ -17,13 +13,8 @@ export async function getAdminUsers(token: string): Promise<{ users: User[] }> {
     return res.json();
 }
 
-export async function deleteAdminUser(token: string, id: string) {
-    const res = await fetch(`${API_URL}/admin/users/${id}`, {
-        method: 'DELETE',
-        headers: {
-            Authorization: `Bearer ${token}`,
-        },
-    });
+export async function deleteAdminUser(id: string) {
+    const res = await apiFetch(`/admin/users/${id}`, { method: 'DELETE' });
 
     if (!res.ok) {
         const error = await res.json();
@@ -40,12 +31,8 @@ type AdminKey = {
     updatedAt: string;
 };
 
-export async function getAdminKeys(token: string): Promise<{ keys: AdminKey[] }> {
-    const res = await fetch(`${API_URL}/admin/keys`, {
-        headers: {
-            Authorization: `Bearer ${token}`,
-        },
-    });
+export async function getAdminKeys(): Promise<{ keys: AdminKey[] }> {
+    const res = await apiFetch(`/admin/keys`);
 
     if (!res.ok) {
         const error = await res.json();
@@ -55,13 +42,8 @@ export async function getAdminKeys(token: string): Promise<{ keys: AdminKey[] }>
     return res.json();
 }
 
-export async function createAdminKey(token: string): Promise<{ key: AdminKey }> {
-    const res = await fetch(`${API_URL}/admin/keys`, {
-        method: 'POST',
-        headers: {
-            Authorization: `Bearer ${token}`,
-        },
-    });
+export async function createAdminKey(): Promise<{ key: AdminKey }> {
+    const res = await apiFetch(`/admin/keys`, { method: 'POST' });
 
     if (!res.ok) {
         const error = await res.json();
@@ -71,13 +53,8 @@ export async function createAdminKey(token: string): Promise<{ key: AdminKey }> 
     return res.json();
 }
 
-export async function deleteAdminKey(token: string, id: string) {
-    const res = await fetch(`${API_URL}/admin/keys/${id}`, {
-        method: 'DELETE',
-        headers: {
-            Authorization: `Bearer ${token}`,
-        },
-    });
+export async function deleteAdminKey(id: string) {
+    const res = await apiFetch(`/admin/keys/${id}`, { method: 'DELETE' });
 
     if (!res.ok) {
         const error = await res.json();
@@ -94,7 +71,7 @@ export type CreateBotData = {
     avatarFile?: File;
 };
 
-export async function createAdminBot(token: string, data: CreateBotData): Promise<{ message: string; bot: AdminBot }> {
+export async function createAdminBot(data: CreateBotData): Promise<{ message: string; bot: AdminBot }> {
     const formData = new FormData();
     formData.append('name', data.name);
     formData.append('engine', data.engine);
@@ -104,11 +81,9 @@ export async function createAdminBot(token: string, data: CreateBotData): Promis
         formData.append('avatar', data.avatarFile);
     }
 
-    const res = await fetch(`${API_URL}/admin/bots`, {
+    const res = await apiFetch(`/admin/bots`, {
         method: 'POST',
-        headers: {
-            Authorization: `Bearer ${token}`,
-        },
+
         body: formData,
     });
 
@@ -125,7 +100,7 @@ type UpdateBotData = {
     avatarFile?: File;
 };
 
-export async function updateAdminBot(token: string, id: string, data: UpdateBotData): Promise<{ message: string; bot: AdminBot }> {
+export async function updateAdminBot(id: string, data: UpdateBotData): Promise<{ message: string; bot: AdminBot }> {
     const formData = new FormData();
 
     if (data.name !== undefined) {
@@ -136,11 +111,9 @@ export async function updateAdminBot(token: string, id: string, data: UpdateBotD
         formData.append('avatar', data.avatarFile);
     }
 
-    const res = await fetch(`${API_URL}/admin/bots/${id}`, {
+    const res = await apiFetch(`/admin/bots/${id}`, {
         method: 'PATCH',
-        headers: {
-            Authorization: `Bearer ${token}`,
-        },
+
         body: formData,
     });
 
@@ -170,12 +143,8 @@ export type AdminBot = {
     status: 'idle' | 'searching' | 'playing' | 'disabled';
 };
 
-export async function getAdminBots(token: string): Promise<{ bots: AdminBot[] }> {
-    const res = await fetch(`${API_URL}/admin/bots`, {
-        headers: {
-            Authorization: `Bearer ${token}`,
-        },
-    });
+export async function getAdminBots(): Promise<{ bots: AdminBot[] }> {
+    const res = await apiFetch(`/admin/bots`);
 
     if (!res.ok) {
         const error = await res.json();
@@ -185,13 +154,8 @@ export async function getAdminBots(token: string): Promise<{ bots: AdminBot[] }>
     return res.json();
 }
 
-export async function deleteAdminBot(token: string, id: string) {
-    const res = await fetch(`${API_URL}/admin/bots/${id}`, {
-        method: 'DELETE',
-        headers: {
-            Authorization: `Bearer ${token}`,
-        },
-    });
+export async function deleteAdminBot(id: string) {
+    const res = await apiFetch(`/admin/bots/${id}`, { method: 'DELETE' });
 
     if (!res.ok) {
         const error = await res.json();
@@ -201,13 +165,8 @@ export async function deleteAdminBot(token: string, id: string) {
     return res.json();
 }
 
-export async function disableAdminBot(token: string, id: string) {
-    const res = await fetch(`${API_URL}/admin/bots/${id}/disable`, {
-        method: 'PATCH',
-        headers: {
-            Authorization: `Bearer ${token}`,
-        },
-    });
+export async function disableAdminBot(id: string) {
+    const res = await apiFetch(`/admin/bots/${id}/disable`, { method: 'PATCH' });
 
     if (!res.ok) {
         throw new Error('Failed to disable bot');
@@ -216,13 +175,8 @@ export async function disableAdminBot(token: string, id: string) {
     return res.json();
 }
 
-export async function activateAdminBot(token: string, id: string) {
-    const res = await fetch(`${API_URL}/admin/bots/${id}/activate`, {
-        method: 'PATCH',
-        headers: {
-            Authorization: `Bearer ${token}`,
-        },
-    });
+export async function activateAdminBot(id: string) {
+    const res = await apiFetch(`/admin/bots/${id}/activate`, { method: 'PATCH' });
 
     if (!res.ok) {
         throw new Error('Failed to activate bot');

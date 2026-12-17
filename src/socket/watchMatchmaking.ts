@@ -3,7 +3,7 @@ import { useMatchmakingStore } from '@/store/matchmakingStore';
 import { getSocketSessionVersion, socket } from './socket';
 import { isObjectId } from './subscribeToSocketState';
 
-export function watchMatchmaking(userId: string, token: string, onGameFound: (gameId: string, announce: boolean) => void) {
+export function watchMatchmaking(userId: string, onGameFound: (gameId: string, announce: boolean) => void) {
     if (!isObjectId(userId)) return;
 
     const session = getSocketSessionVersion();
@@ -32,7 +32,7 @@ export function watchMatchmaking(userId: string, token: string, onGameFound: (ga
         pending = true;
         const requestVersion = version;
         try {
-            const data = await findGame(token, mode);
+            const data = await findGame(mode);
             if (!isCurrent() || requestVersion !== version) return;
             if (revision !== useMatchmakingStore.getState().revision) return;
 

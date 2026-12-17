@@ -52,7 +52,7 @@ const selection = { boardTheme: 'water', pieceSet: 'set1', menuBackground: 'city
 function setup(t) {
     t.mock.method(socket, 'connect', () => socket);
     t.mock.method(socket, 'disconnect', () => socket);
-    useUserStore.getState().setAuth({ ...savedUser }, 'appearance-token');
+    useUserStore.getState().setAuth({ ...savedUser });
     t.after(() => useUserStore.getState().logout());
 }
 
@@ -99,15 +99,15 @@ test('captured piece mode is restored from the authenticated profile over an old
     t.after(() => storage.delete(key));
     const setAuth = useUserStore.getState().setAuth;
     const fetch = t.mock.method(globalThis, 'fetch', async url => new URL(url).pathname === '/auth/login'
-        ? Response.json({ user: { ...savedUser, pieceDisplayMode: 'missing-pieces' }, token: 'appearance-token' })
+        ? Response.json({ user: { ...savedUser, pieceDisplayMode: 'missing-pieces' } })
         : Response.json({ user: { ...savedUser, pieceDisplayMode: 'net-difference' } }));
 
     const authenticated = await login('player@example.com', 'test-password');
-    setAuth(authenticated.user, authenticated.token);
+    setAuth(authenticated.user);
     assert.equal(selectPieceDisplayMode(useUserStore.getState()), 'missing-pieces');
 
-    const restored = await me(authenticated.token);
-    setAuth(restored.user, authenticated.token);
+    const restored = await me();
+    setAuth(restored.user);
     assert.equal(selectPieceDisplayMode(useUserStore.getState()), 'net-difference');
     assert.deepEqual(fetch.mock.calls.map(call => new URL(call.arguments[0]).pathname), ['/auth/login', '/auth/me']);
 
@@ -128,8 +128,9 @@ test('gameplay PATCH saves the mode and preserves concurrent profile edits', asy
     const [url, request] = fetch.mock.calls[0].arguments;
     assert.equal(new URL(url).pathname, '/users/gameplay');
     assert.equal(request.method, 'PATCH');
-    assert.equal(request.headers.Authorization, 'Bearer appearance-token');
-    assert.equal(request.headers['Content-Type'], 'application/json');
+    assert.equal(request.headers.has('Authorization'), false);
+    assert.equal(request.credentials, 'include');
+    assert.equal(request.headers.get('Content-Type'), 'application/json');
     assert.deepEqual(JSON.parse(request.body), { pieceDisplayMode: 'net-difference' });
 
     const profileEdit = { ...savedUser, menuBackground: 'wood' };
@@ -171,16 +172,16 @@ test('a gameplay response from an earlier account does not affect a newer save',
     const oldSave = saveGameplay('pieceDisplayMode', 'net-difference');
 
     const otherUser = { ...savedUser, id: 'other-gameplay-user' };
-    useUserStore.getState().setAuth(otherUser, 'other-token');
+    useUserStore.getState().setAuth(otherUser);
     const newSave = saveGameplay('pieceDisplayMode', 'net-difference');
-    oldRequest.resolve(Response.json({ user: { id: savedUser.id, pieceDisplayMode: 'net-difference' } }));
+    oldRequest.resolve(Response.json({ message: 'Unauthorized' }, { status: 401 }));
     await oldSave;
     assert.equal(useUserStore.getState().user, otherUser);
     assert.equal(useUserStore.getState().pendingGameplay.pieceDisplayMode, 'net-difference');
 
-    newRequest.resolve(Response.json({ message: 'Unauthorized' }, { status: 401 }));
+    newRequest.resolve(Response.json({ message: 'Invalid setting' }, { status: 400 }));
     await newSave;
-    assert.equal(useUserStore.getState().gameplayErrors.pieceDisplayMode, 'Unauthorized');
+    assert.equal(useUserStore.getState().gameplayErrors.pieceDisplayMode, 'Invalid setting');
     assert.equal(selectPieceDisplayMode(useUserStore.getState()), 'missing-pieces');
 });
 
@@ -197,13 +198,13 @@ test('annotation mode defaults to outside click and is restored from the authent
     assert.equal(checkedMode(), 'outside-click');
 
     t.mock.method(globalThis, 'fetch', async url => new URL(url).pathname === '/auth/login'
-        ? Response.json({ user: { ...savedUser, annotationClearMode: 'outside-click' }, token: 'appearance-token' })
+        ? Response.json({ user: { ...savedUser, annotationClearMode: 'outside-click' } })
         : Response.json({ user: { ...savedUser, annotationClearMode: 'clicks-and-moves' } }));
-    const { user, token } = await login('player@example.com', 'test-password');
-    useUserStore.getState().setAuth(user, token);
+    const { user } = await login('player@example.com', 'test-password');
+    useUserStore.getState().setAuth(user);
     assert.equal(checkedMode(), 'outside-click');
-    const restored = await me(token);
-    useUserStore.getState().setAuth(restored.user, token);
+    const restored = await me();
+    useUserStore.getState().setAuth(restored.user);
     assert.equal(checkedMode(), 'clicks-and-moves');
 });
 
@@ -227,7 +228,8 @@ test('gameplay PATCH requests send one field and merge out-of-order responses', 
     const [url, request] = fetch.mock.calls[0].arguments;
     assert.equal(new URL(url).pathname, '/users/gameplay');
     assert.equal(request.method, 'PATCH');
-    assert.equal(request.headers.Authorization, 'Bearer appearance-token');
+    assert.equal(request.headers.has('Authorization'), false);
+    assert.equal(request.credentials, 'include');
     assert.deepEqual(JSON.parse(request.body), { annotationClearMode: 'clicks-and-moves' });
     assert.deepEqual(JSON.parse(fetch.mock.calls[1].arguments[1].body), { pieceDisplayMode: 'net-difference' });
     assert.deepEqual(JSON.parse(fetch.mock.calls[2].arguments[1].body), { annotationStyle: 'lichess' });
@@ -285,26 +287,27 @@ test('Save sends all three IDs with authorization and applies the returned user'
     const [url, request] = fetch.mock.calls[0].arguments;
     assert.equal(new URL(url).pathname, '/users/appearance');
     assert.equal(request.method, 'PATCH');
-    assert.equal(request.headers.Authorization, 'Bearer appearance-token');
-    assert.equal(request.headers['Content-Type'], 'application/json');
+    assert.equal(request.headers.has('Authorization'), false);
+    assert.equal(request.credentials, 'include');
+    assert.equal(request.headers.get('Content-Type'), 'application/json');
     assert.deepEqual(JSON.parse(request.body), selection);
     assert.deepEqual(useUserStore.getState().user, updated);
     assert.equal(useUserStore.getState().backgroundOverride, null);
-    assert.equal(useUserStore.getState().token, 'appearance-token');
+    assert.equal(useUserStore.getState().isAuth, true);
 });
 
 test('GET /auth/me restores saved appearance after loading the account again', async t => {
     setup(t);
     t.mock.method(globalThis, 'fetch', async () => Response.json({ user: savedUser }));
-    const response = await me('appearance-token');
-    useUserStore.getState().setAuth(response.user, 'appearance-token');
+    const response = await me();
+    useUserStore.getState().setAuth(response.user);
 
     assert.deepEqual(getAppearance(useUserStore.getState().user), {
         boardTheme: 'water', pieceSet: 'set2', menuBackground: 'dark-mac',
     });
 });
 
-for (const status of [400, 401, 404, 500]) {
+for (const status of [400, 403, 404, 500]) {
     test(`Save error ${status} preserves the account and keeps the background preview for retry`, async t => {
         setup(t);
         const previous = useUserStore.getState().user;
@@ -317,6 +320,15 @@ for (const status of [400, 401, 404, 500]) {
         assert.equal(getAppearance(useUserStore.getState().user).menuBackground, 'dark-mac');
     });
 }
+
+test('an expired session signs out after a protected request returns 401', async t => {
+    setup(t);
+    useUserStore.getState().setBackgroundOverride('city');
+    t.mock.method(globalThis, 'fetch', async () => Response.json({ message: 'Unauthorized' }, { status: 401 }));
+    assert.equal(await saveAppearance(selection), false);
+    assert.equal(useUserStore.getState().isAuth, false);
+    assert.equal(useUserStore.getState().backgroundOverride, null);
+});
 
 test('network failures keep the preview without overwriting the user', async t => {
     setup(t);
@@ -342,7 +354,7 @@ test('a response from a previous account cannot replace the current user', async
     const saving = saveAppearance(selection);
 
     const otherUser = { ...savedUser, id: 'another-user', menuBackground: 'wood' };
-    useUserStore.getState().setAuth(otherUser, 'another-token');
+    useUserStore.getState().setAuth(otherUser);
     useUserStore.getState().setBackgroundOverride('city');
     pending.resolve(Response.json({ user: { ...savedUser, ...selection } }));
 
@@ -358,7 +370,7 @@ test('an error from a previous session cannot reset a new background selection',
     const saving = saveAppearance(selection);
 
     useUserStore.getState().logout();
-    useUserStore.getState().setAuth({ ...savedUser }, 'appearance-token');
+    useUserStore.getState().setAuth({ ...savedUser });
     useUserStore.getState().setBackgroundOverride('wood');
     pending.resolve(Response.json({ message: 'Server error' }, { status: 500 }));
 
