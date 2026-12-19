@@ -5,5 +5,7 @@ dist
 README.md
 PLAN.md
 LICENSE
-.env
+**/.env
+**/.env.*
+**/.DS_Store
 npm-debug.log
