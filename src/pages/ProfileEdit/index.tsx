@@ -4,8 +4,6 @@ import OptionsScreen from '@/components/Modules/OptionsScreen';
 
 import GeneralOption from './components/GeneralOption';
 import AvatarOption from './components/AvatarOption';
-import BackgroundOption from './components/BackgroundOption';
-import SongOption from './components/SongOption';
 
 import { Navigate, useParams } from 'react-router-dom'
 import { useUserStore } from '@/store/userStore'
@@ -29,22 +27,6 @@ const PROFILE_EDIT_OPTIONS = [
             'Required square image at least 200x200 pixels.',
         ],
         Component: AvatarOption,
-    },
-    {
-        optionName: 'Background',
-        title: 'About',
-        description: [
-            'Select background for your profile.',
-        ],
-        Component: BackgroundOption,
-    },
-    {
-        optionName: 'Song',
-        title: 'About',
-        description: [
-            'Select song for your profile',
-        ],
-        Component: SongOption,
     },
 ];
 

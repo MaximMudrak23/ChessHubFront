@@ -1,4 +1,4 @@
-import type { AppearanceSettings, AuthResponse, GameplaySettings, ProfileBackground, ProfileSong, User } from '@/types/user.types';
+import type { AppearanceSettings, AuthResponse, GameplaySettings, User } from '@/types/user.types';
 import { apiFetch } from './apiFetch';
 
 export async function updateAppearance(data: AppearanceSettings): Promise<AuthResponse> {
@@ -77,48 +77,6 @@ export async function updateAvatar(data: UpdateAvatarData): Promise<AuthResponse
         method: 'PATCH',
 
         body: formData,
-    });
-
-    if (!res.ok) {
-        const error = await res.json();
-        throw new Error(error.message);
-    }
-
-    return res.json();
-}
-
-type UpdateBackgroundData = {
-    profileBackground: ProfileBackground | null;
-};
-
-export async function updateBackground(data: UpdateBackgroundData): Promise<AuthResponse> {
-    const res = await apiFetch(`/users/profile-background`, {
-        method: 'PATCH',
-        headers: {
-            'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(data),
-    });
-
-    if (!res.ok) {
-        const error = await res.json();
-        throw new Error(error.message);
-    }
-
-    return res.json();
-}
-
-type UpdateSongData = {
-    profileSong: ProfileSong | null;
-};
-
-export async function updateSong(data: UpdateSongData): Promise<AuthResponse> {
-    const res = await apiFetch(`/users/song`, {
-        method: 'PATCH',
-        headers: {
-            'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(data),
     });
 
     if (!res.ok) {

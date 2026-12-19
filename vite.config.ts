@@ -6,6 +6,7 @@ import { resolveApiOrigin } from './src/api/apiOrigin'
 function securityHeaders(apiOrigin: string) {
   const socketOrigin = apiOrigin.replace(/^http/, 'ws');
   const mediaOrigins = `${apiOrigin} https://res.cloudinary.com`;
+  const otherSideFrame = 'https://shared.fastly.steamstatic.com/community_assets/images/items/251110/6e7e7168dc57947b87333038e60b397af824b0bf.png';
 
   return {
     'Content-Security-Policy': [
@@ -13,7 +14,7 @@ function securityHeaders(apiOrigin: string) {
       "script-src 'self'",
       "style-src 'self' https://fonts.googleapis.com",
       "font-src 'self' https://fonts.gstatic.com",
-      `img-src 'self' data: blob: ${mediaOrigins}`,
+      `img-src 'self' data: blob: ${mediaOrigins} ${otherSideFrame}`,
       `media-src 'self' ${mediaOrigins}`,
       `connect-src 'self' ${apiOrigin} ${socketOrigin}`,
       "object-src 'none'",

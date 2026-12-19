@@ -25,6 +25,7 @@ export default function AvatarOption() {
     if (!user || !activeSessionVersion) return null;
 
     const availableFrames = user.unlockedFrames || [];
+    const canChooseFrame = availableFrames.length > 0;
 
     const handleAvatarChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
@@ -36,9 +37,11 @@ export default function AvatarOption() {
     }
 
     const handleSave = async () => {
+        if (!avatarFile && !canChooseFrame) return;
+
         const data = await updateAvatar({
             avatarFile,
-            avatarFrameURL: previewFrameURL,
+            avatarFrameURL: canChooseFrame ? previewFrameURL : undefined,
         });
 
         setUser(data.user);
@@ -78,26 +81,30 @@ export default function AvatarOption() {
                         onClick={() => document.getElementById('avatarUpload')?.click()}
                         styleProps={{flex: 1, height: 65}}
                     />
-                    <Button
-                        text="No Frame"
-                        variant="profile"
-                        animation="white-hover"
-                        onClick={() => setPreviewFrameURL('')}
-                        styleProps={{flex: 1, height: 65}}
-                    />
+                    {canChooseFrame && (
+                        <Button
+                            text="No Frame"
+                            variant="profile"
+                            animation="white-hover"
+                            onClick={() => setPreviewFrameURL('')}
+                            styleProps={{flex: 1, height: 65}}
+                        />
+                    )}
                 </div>
             </div>
-            <div className={s.user_unlocked_frames}>
-                {availableFrames.map(frameURL => (
-                    <FrameCard
-                        key={frameURL}
-                        frameURL={frameURL}
-                        variant="profile"
-                        isActive={previewFrameURL === frameURL}
-                        onClick={() => setPreviewFrameURL(frameURL)}
-                    />
-                ))}
-            </div>
+            {canChooseFrame && (
+                <div className={s.user_unlocked_frames}>
+                    {availableFrames.map(frameURL => (
+                        <FrameCard
+                            key={frameURL}
+                            frameURL={frameURL}
+                            variant="profile"
+                            isActive={previewFrameURL === frameURL}
+                            onClick={() => setPreviewFrameURL(frameURL)}
+                        />
+                    ))}
+                </div>
+            )}
             <div className={s.buttons_container}>
                 <Button
                     text='Save'

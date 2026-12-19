@@ -28,4 +28,11 @@ test('the production build and preview use the same policy with the configured H
     assert.doesNotMatch(policy, /unsafe-eval|unsafe-inline/);
     assert.ok(policy.includes("connect-src 'self' https://api.example.test wss://api.example.test"));
     assert.ok(policy.includes("frame-ancestors 'none'"));
+    const steamSources = policy.split('; ').flatMap(directive => {
+        const [name, ...sources] = directive.split(' ');
+        return sources.filter(source => source.includes('steamstatic.com')).map(source => [name, source]);
+    });
+    assert.deepEqual(steamSources, [
+        ['img-src', 'https://shared.fastly.steamstatic.com/community_assets/images/items/251110/6e7e7168dc57947b87333038e60b397af824b0bf.png'],
+    ]);
 });
