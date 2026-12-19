@@ -4,7 +4,6 @@ import UserAvatar from '../../components/User/UserAvatar'
 import UserName from '../../components/User/UserName'
 import Button from '../../components/UI/Button'
 import ProfilePlate from './components/ProfilePlate'
-import ProfileSongPlate from './components/ProfileSongPlate'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useUserStore } from '@/store/userStore'
 import { getFileURL } from '@/utils/getFileURL'
@@ -80,7 +79,7 @@ function Profile({ id, myUser }: { id: string; myUser: User }) {
     }, [id, refresh]);
 
     if (!profileUser) return null;
-    const { profileBackground, profileSong } = profileUser;
+    const { profileBackground } = profileUser;
 
     return (
         <SteamContentWrapper
@@ -119,11 +118,9 @@ function Profile({ id, myUser }: { id: string; myUser: User }) {
 
                 <div className={s.user_buttons}>
                     <ProfilePlate
-                        isElo
                         elo={profileUser.elo}
                         ratings={profileUser.ratings}
                     />
-                    {profileSong && <ProfileSongPlate song={profileSong} />}
                     {isMyProfile &&
                         <Button
                             text={'Edit Profile'}

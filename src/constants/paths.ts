@@ -148,8 +148,6 @@ export const SVG = {
     options: '/svg/options.svg',
     profileIcon: '/svg/user-profile.svg',
     adminIcon: '/svg/admin-page.svg',
-    profilePause: '/svg/profile-pause.svg',
-    profilePlay: '/svg/profile-play.svg',
     rightArrow: '/svg/right-arrow.svg',
     searchIcon: '/svg/user-search.svg',
     logoutIcon: '/svg/user-logout.svg',
