@@ -42,3 +42,11 @@ export async function getPlayerActiveGame(id: string) {
 
     return res.json();
 }
+
+export type PlayerPresence = { playerId: string; online: boolean };
+
+export async function getPlayerPresence(id: string): Promise<PlayerPresence> {
+    const res = await apiFetch(`/players/presence/${id}`);
+    if (!res.ok) throw new Error('Failed to get player presence');
+    return res.json();
+}

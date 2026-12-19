@@ -162,3 +162,18 @@ test('pagination preserves rows while loading and while retrying a failed next p
 
     assert.doesNotMatch(render([game], { hasMore: false, onLoadMore() {} }), /Load more/);
 });
+
+test('profile history targets the viewed player and renders status even without games', async t => {
+    const id = 'bbbbbbbbbbbbbbbbbbbbbbbb';
+    const fetch = t.mock.method(globalThis, 'fetch', async () => Response.json(apiResponse));
+    await getGameHistory(2, 20, undefined, id);
+    const [url, options] = fetch.mock.calls[0].arguments;
+    assert.equal(new URL(url).pathname, `/game/history/${id}`);
+    assert.equal(new URL(url).search, '?page=2&limit=20');
+    assert.equal(options.credentials, 'include');
+
+    const html = render([], { status: createElement('span', null, 'Currently Offline') });
+    assert.match(html, /Currently Offline/);
+    assert.match(html, /No games played yet/);
+    assert.doesNotMatch(html, /Your game history/);
+});

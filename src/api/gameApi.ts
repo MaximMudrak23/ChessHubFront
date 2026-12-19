@@ -19,8 +19,10 @@ export async function getGameHistory(
     page = 1,
     limit = 20,
     signal?: AbortSignal,
+    playerId?: string,
 ): Promise<GameHistoryResponse> {
-    const res = await apiFetch(`/game/history?page=${page}&limit=${limit}`, {
+    const path = playerId ? `/game/history/${encodeURIComponent(playerId)}` : '/game/history';
+    const res = await apiFetch(`${path}?page=${page}&limit=${limit}`, {
         signal,
     });
 

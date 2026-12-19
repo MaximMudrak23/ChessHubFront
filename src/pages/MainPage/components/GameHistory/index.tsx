@@ -7,6 +7,7 @@ import type { GameHistoryEntry, GameHistoryPlayer } from './types';
 import s from './styles.module.scss';
 
 type Props = {
+    status?: React.ReactNode;
     games?: readonly GameHistoryEntry[];
     isLoading?: boolean;
     error?: string | null;
@@ -25,17 +26,17 @@ const dateFormatter = new Intl.DateTimeFormat('en-GB', {
     day: '2-digit', month: '2-digit', year: 'numeric',
 });
 
-function PlayerInfo({ player }: { player: GameHistoryPlayer }) {
+function PlayerInfo({ player, size }: { player: GameHistoryPlayer; size: number }) {
     return (
         <div className={s.player}>
-            <UserAvatar userName={player.name} imgURL={player.avatarURL} size={28} />
+            <UserAvatar className={s.avatar} userName={player.name} imgURL={player.avatarURL} size={size} />
             <UserName userName={player.name} variation='card' className={s.player_name} />
             <span className={s.rating}>({player.eloAtStart ?? '—'})</span>
         </div>
     );
 }
 
-function HistoryRow({ game }: { game: GameHistoryEntry }) {
+function HistoryRow({ game, avatarSize }: { game: GameHistoryEntry; avatarSize: number }) {
     const date = new Date(game.finishedAt);
     const validDate = !Number.isNaN(date.getTime());
     const formattedDate = validDate ? dateFormatter.format(date).replaceAll('/', '.') : '—';
@@ -50,8 +51,8 @@ function HistoryRow({ game }: { game: GameHistoryEntry }) {
                     aria-label={`View game between ${game.white.name} and ${game.black.name} from ${formattedDate}`}
                 >
                     <div className={s.players}>
-                        <PlayerInfo player={game.white} />
-                        <PlayerInfo player={game.black} />
+                        <PlayerInfo size={avatarSize} player={game.white} />
+                        <PlayerInfo size={avatarSize} player={game.black} />
                     </div>
                 </Link>
             </td>
@@ -81,16 +82,21 @@ function HistoryRow({ game }: { game: GameHistoryEntry }) {
     );
 }
 
-export default function GameHistory({ games, isLoading = false, error, hasMore, onLoadMore, onRetry }: Props) {
+export default function GameHistory({ status, games, isLoading = false, error, hasMore, onLoadMore, onRetry }: Props) {
+    const profile = status !== undefined;
     let message: string | null = null;
     if (isLoading) message = games?.length ? 'Loading more games…' : 'Loading game history…';
     else if (error) message = error;
-    else if (!games?.length) message = games ? 'Your game history is empty.' : 'Game history is not available yet.';
+    else if (!games) message = 'Game history is not available yet.';
+    else if (!games.length) message = profile ? 'No games played yet.' : 'Your game history is empty.';
     const action = error ? onRetry : hasMore ? onLoadMore : undefined;
 
     return (
-        <section className={s.history} aria-labelledby='game-history-title' aria-busy={isLoading}>
-            <h2 id='game-history-title' className={s.title}>Game History</h2>
+        <section className={clsx(s.history, profile && s.profile)} aria-labelledby='game-history-title' aria-busy={isLoading}>
+            <div className={s.title}>
+                <h2 id='game-history-title'>Game History</h2>
+                {status}
+            </div>
             <div className={s.table_wrapper} tabIndex={0} role='region' aria-label='Game history table'>
                 <table className={s.table} aria-labelledby='game-history-title'>
                     <colgroup>
@@ -109,7 +115,7 @@ export default function GameHistory({ games, isLoading = false, error, hasMore, 
                     </thead>
                     <tbody>
                         {games?.map(game => (
-                            <HistoryRow key={game.id} game={game} />
+                            <HistoryRow key={game.id} game={game} avatarSize={profile ? 32 : 28} />
                         ))}
                     </tbody>
                 </table>

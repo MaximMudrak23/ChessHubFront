@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { getGameHistory } from '@/api/gameApi';
 import { getSocketSessionVersion } from '@/socket/socket';
 import { useUserStore } from '@/store/userStore';
@@ -14,7 +14,7 @@ type HistoryState = {
     error: string | null;
 };
 
-export function useGameHistory() {
+export function useGameHistory(playerId?: string) {
     const activeSessionVersion = useUserStore(state => state.isAuth ? state.sessionVersion : 0);
     const userId = useUserStore(state => state.user?.id);
     const session = getSocketSessionVersion();
@@ -36,7 +36,7 @@ export function useGameHistory() {
 
         async function loadPage() {
             try {
-                const data = await getGameHistory(page, 20, controller.signal);
+                const data = await getGameHistory(page, 20, controller.signal, playerId);
                 if (!isCurrent()) return;
                 const entries = data.games.map(mapGameHistoryEntry);
 
@@ -74,7 +74,11 @@ export function useGameHistory() {
 
         void loadPage();
         return () => controller.abort();
-    }, [activeSessionVersion, userId, session, page, requestVersion]);
+    }, [activeSessionVersion, userId, playerId, session, page, requestVersion]);
+
+    const refresh = useCallback(() => {
+        setRequest(previous => ({ session, page: 1, version: previous.version + 1 }));
+    }, [session]);
 
     function loadMore() {
         if (isLoading || error || !current?.pagination?.hasMore) return;
@@ -92,6 +96,7 @@ export function useGameHistory() {
         isLoading,
         error,
         hasMore: current?.pagination?.hasMore ?? false,
+        refresh,
         loadMore,
         retry,
     };

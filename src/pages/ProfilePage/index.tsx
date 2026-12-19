@@ -5,74 +5,82 @@ import UserName from '../../components/User/UserName'
 import Button from '../../components/UI/Button'
 import ProfilePlate from './components/ProfilePlate'
 import ProfileSongPlate from './components/ProfileSongPlate'
-import { useParams } from 'react-router-dom'
+import { useNavigate, useParams } from 'react-router-dom'
 import { useUserStore } from '@/store/userStore'
-import { useNavigate } from 'react-router-dom'
 import { getFileURL } from '@/utils/getFileURL'
 import { useEffect, useState } from 'react'
-import { getPlayerById, getPlayerActiveGame } from '@/api/playerApi.ts'
+import { getPlayerById, getPlayerActiveGame, getPlayerPresence, type PlayerPresence } from '@/api/playerApi'
 import type { User } from '@/types/user.types'
 import Spectate from './components/JSON/spectate.json'
 import Lottie from 'lottie-react'
-import { getSocketSessionVersion, socket } from '@/socket/socket';
-import { isObjectId, subscribeToSocketState } from '@/socket/subscribeToSocketState';
+import { socket } from '@/socket/socket'
+import { isObjectId, subscribeToSocketState } from '@/socket/subscribeToSocketState'
+import GameHistory from '../MainPage/components/GameHistory'
+import { useGameHistory } from '../MainPage/hooks/useGameHistory'
+import developerIcon from './developer.png'
+
+const developerId = '6a04be4c8f7a49b53a1ff8b1';
+
+function PlayerStatus({ online, playing }: { online?: boolean; playing: boolean }) {
+    if (!playing && online === undefined) return null;
+    const status = playing ? 'Playing' : online ? 'Online' : 'Offline';
+    return <span role="status" className={s.status} data-status={status}>Currently {status}</span>;
+}
 
 export default function ProfilePage() {
-    const navigate = useNavigate();
-    const { id } = useParams();
-
+    const id = useParams().id?.toLowerCase();
     const myUser = useUserStore(s => s.user);
-    const activeSessionVersion = useUserStore(s => s.isAuth ? s.sessionVersion : 0);
+    const session = useUserStore(s => s.sessionVersion);
+    if (!myUser || !id || !isObjectId(id)) return null;
 
-    const session = getSocketSessionVersion();
-    const [loadedProfile, setLoadedProfile] = useState<{ id: string; session: number; user: User } | null>(null);
-    const [activeGame, setActiveGame] = useState<{ id: string; session: number; gameId: string | null } | null>(null);
-    const profileUser = id === myUser?.id ? myUser
-        : loadedProfile && loadedProfile.id === id && loadedProfile.session === session ? loadedProfile.user : null;
-    const activeGameId = activeGame && activeGame.id === id && activeGame.session === session ? activeGame.gameId : null;
+    return <Profile key={`${session}:${id}`} id={id} myUser={myUser} />;
+}
+
+function Profile({ id, myUser }: { id: string; myUser: User }) {
+    const navigate = useNavigate();
+    const isMyProfile = id === myUser.id;
+    const [player, setPlayer] = useState<User | null>(null);
+    const [online, setOnline] = useState<boolean>();
+    const [activeGameId, setActiveGameId] = useState<string | null>(null);
+    const { refresh, ...history } = useGameHistory(id);
+    const profileUser = isMyProfile ? myUser : player;
 
     useEffect(() => {
-        if (!id || !myUser || !activeSessionVersion || id === myUser.id || !isObjectId(id)) return;
+        if (isMyProfile) return;
         let active = true;
-        const currentSession = getSocketSessionVersion();
-
-        const loadUser = async () => {
-            try {
-                const data = await getPlayerById(id);
-                if (active && currentSession === getSocketSessionVersion()) {
-                    setLoadedProfile({ id, session: currentSession, user: data.user });
-                }
-            } catch (error) {
-                if (active && currentSession === getSocketSessionVersion()) console.log(error);
-            }
-        }
-
-        loadUser();
+        getPlayerById(id).then(({ user }) => {
+            if (active) setPlayer(user);
+        }).catch(console.error);
         return () => { active = false; };
-    }, [id, myUser, activeSessionVersion]);
+    }, [id, isMyProfile]);
+
+    useEffect(() => subscribeToSocketState<PlayerPresence>({
+        event: 'player:presence:update',
+        join: () => socket.emit('player:presence:watch', id),
+        leave: () => socket.emit('player:presence:unwatch', id),
+        loadSnapshot: () => getPlayerPresence(id),
+        accepts: data => data?.playerId === id && typeof data.online === 'boolean',
+        onUpdate: data => setOnline(data.online),
+    }), [id]);
 
     useEffect(() => {
-        if (!id || !activeSessionVersion || !isObjectId(id)) return;
-        const currentSession = getSocketSessionVersion();
-
+        let wasPlaying = false;
         return subscribeToSocketState<string | null>({
             event: 'player:active-game:update',
-            join: () => { socket.emit('player:watch', id); },
-            leave: () => { socket.emit('player:unwatch', id); },
-            loadSnapshot: async () => {
-                const data = await getPlayerActiveGame(id);
-                return data.game?._id ?? null;
-            },
+            join: () => socket.emit('player:watch', id),
+            leave: () => socket.emit('player:unwatch', id),
+            loadSnapshot: async () => (await getPlayerActiveGame(id)).game?._id ?? null,
             accepts: gameId => gameId === null || (typeof gameId === 'string' && isObjectId(gameId)),
-            onUpdate: gameId => setActiveGame({ id, session: currentSession, gameId }),
+            onUpdate: gameId => {
+                if (wasPlaying && !gameId) refresh();
+                wasPlaying = Boolean(gameId);
+                setActiveGameId(gameId);
+            },
         });
-    }, [id, activeSessionVersion, myUser?.id]);
+    }, [id, refresh]);
 
-    if (!profileUser || !myUser) return null;
-
-    const profileBackground = profileUser.profileBackground;
-    const profileSong = profileUser.profileSong;
-    const isMyProfile = id === myUser.id;
+    if (!profileUser) return null;
+    const { profileBackground, profileSong } = profileUser;
 
     return (
         <SteamContentWrapper
@@ -86,11 +94,13 @@ export default function ProfilePage() {
                     ? getFileURL(profileBackground.url)
                     : undefined
             }
-            styleProps={{backgroundColor: 'rgb(27, 25, 24, 0.5)'}}
+            className={s.profile}
+            styleProps={{ backgroundColor: 'transparent' }}
         >
             <header className={s.profile_header}>
                 <UserAvatar
-                    userName={`${profileUser.name} Avatar`}
+                    className={s.avatar}
+                    userName={profileUser.name}
                     size={200}
                     imgURL={profileUser.avatarURL}
                     frameURL={profileUser.avatarFrameURL}
@@ -109,14 +119,11 @@ export default function ProfilePage() {
 
                 <div className={s.user_buttons}>
                     <ProfilePlate
-                        key={profileUser.id}
                         isElo
                         elo={profileUser.elo}
                         ratings={profileUser.ratings}
                     />
-                    {profileSong && (
-                        <ProfileSongPlate song={profileSong} />
-                    )}
+                    {profileSong && <ProfileSongPlate song={profileSong} />}
                     {isMyProfile &&
                         <Button
                             text={'Edit Profile'}
@@ -144,8 +151,25 @@ export default function ProfilePage() {
                             }
                         />
                     )}
+                    {id === developerId && (
+                        <div className={s.achievements}>
+                            <button type="button" className={s.badge} aria-label="ChessHub Developer">
+                                <img src={developerIcon} alt="" draggable={false} />
+                                <span role="tooltip">ChessHub Developer</span>
+                            </button>
+                        </div>
+                    )}
                 </div>
             </header>
+            <GameHistory
+                status={<PlayerStatus online={online} playing={Boolean(activeGameId)} />}
+                games={history.games}
+                isLoading={history.isLoading}
+                error={history.error}
+                hasMore={history.hasMore}
+                onLoadMore={history.loadMore}
+                onRetry={history.retry}
+            />
         </SteamContentWrapper>
     )
 }
