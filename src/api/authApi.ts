@@ -28,9 +28,34 @@ export async function me(): Promise<AuthResponse> {
     return response.json();
 }
 
-export async function logout() {
-    const response = await apiFetch('/auth/logout', { method: 'POST' });
+export type ActiveSession = {
+    device: string;
+    createdAt: string;
+    expiresAt: string;
+    isCurrent: boolean;
+};
+
+export async function getActiveSessions(signal: AbortSignal): Promise<{ sessions: ActiveSession[] } | { retryAfterMs: number }> {
+    const response = await apiFetch('/auth/sessions', { signal });
+    if (response.status === 429) {
+        const seconds = Number(response.headers.get('Retry-After'));
+        return { retryAfterMs: seconds > 0 && seconds <= 60 ? seconds * 1000 : 10_000 };
+    }
+    if (!response.ok) throw new Error('Could not load active sessions.');
+    return response.json();
+}
+
+async function endSessions(path: '/auth/logout' | '/auth/logout-all') {
+    const response = await apiFetch(path, { method: 'POST' });
     if (!response.ok && response.status !== 401) throw new Error('Could not sign out. Please try again.');
+}
+
+export function logout() {
+    return endSessions('/auth/logout');
+}
+
+export function logoutAll() {
+    return endSessions('/auth/logout-all');
 }
 
 export class AuthError extends Error {

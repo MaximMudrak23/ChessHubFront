@@ -1,0 +1,75 @@
+.security {
+    display: grid;
+    gap: 24px;
+    margin: 8px 24px 0;
+    min-width: 0;
+}
+
+.sign_out {
+    display: grid;
+    justify-items: start;
+    gap: 8px;
+}
+
+.sign_out_button {
+    padding: 8px 14px;
+    border-radius: 6px;
+}
+
+.sessions {
+    display: grid;
+    gap: 12px;
+    padding: 16px;
+    border: 1px solid rgba(#fff, 0.13);
+    border-radius: 8px;
+    background: rgba(#000, 0.15);
+
+    h3 {
+        font-size: 1.1rem;
+    }
+
+    ul {
+        list-style: none;
+    }
+
+    li {
+        padding: 12px 0;
+        border-top: 1px solid rgba(#fff, 0.13);
+    }
+
+    li:last-child {
+        padding-bottom: 0;
+    }
+}
+
+.device, .dates {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 6px 12px;
+}
+
+.current {
+    color: #a7cc8e;
+    font-size: 0.875rem;
+}
+
+.dates {
+    margin-top: 8px;
+    color: rgba(#fff, 0.8);
+    font-size: 0.875rem;
+
+    > div {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0 6px;
+    }
+
+    dt {
+        color: rgba(#fff, 0.68);
+    }
+}
+
+.error {
+    color: #f19a91;
+}

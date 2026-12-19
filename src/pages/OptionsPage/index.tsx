@@ -4,7 +4,7 @@ import OptionsScreen from '@/components/Modules/OptionsScreen';
 import { SVG } from '@/constants/paths';
 import BoardAndFiguresOption from './components/BoardAndFiguresOption';
 import GameplayOption from './components/GameplayOption';
-import LabsOption from './components/LabsOption';
+import SecurityOption from './components/SecurityOption';
 
 const OPTIONS_PAGE_OPTIONS = [
     {
@@ -20,12 +20,10 @@ const OPTIONS_PAGE_OPTIONS = [
         Component: GameplayOption,
     },
     {
-        optionName: 'Labs',
-        optionIconURL: SVG.labsIcon,
-        optionIconPosition: 'after' as const,
-        title: 'Labs',
-        description: ['Features currently being tested.'],
-        Component: LabsOption,
+        optionName: 'Security',
+        title: 'Security',
+        description: ['Manage your account sessions.'],
+        Component: SecurityOption,
     },
 ];
 
