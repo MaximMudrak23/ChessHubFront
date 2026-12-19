@@ -10,7 +10,7 @@ type Props = {
 export default function Toggle({isChecked, onChangeHandler}: Props) {
     const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
         if (e.key === 'Enter') {
-            e.preventDefault(); // Предотвращаем возможную отправку формы
+            e.preventDefault(); // Prevent Enter from submitting the form.
             onChangeHandler(!isChecked);
         }
     }

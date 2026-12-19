@@ -12,7 +12,7 @@ type Props = {
     className?: string;
 }
 
-// style={size ? { width: size, height: size } : undefined} и в css вместо фита по 100% процентов
+// Use the requested size for the avatar instead of filling its container.
 
 export default function UserAvatar(props: Props) {
     return (

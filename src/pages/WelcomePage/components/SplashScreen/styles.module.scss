@@ -1,7 +1,7 @@
 /*
-    .splash_screen - это родитель, вставляет фотку, занимает все, что занял мейн с WelcomePage, флекс нужен для .quote_container, чтобы текст по центру стоял, бифор это анимация, просто красивый еффектик градиент, который двигается, будто бы луч.
-    .quote_container - релатив для бифора, бифор это черная рамка сзади текста, инсет -16, чтобы занять чуть больше, чем текст занимает.
-    .hands_container - абсолют и сотки с размерами это чтобы занять фул место, чтобы руки шли з углов екрана, позиционируется относительно сплеш скрина.
+    .splash_screen fills the welcome page's main area, centers the quote, and animates a beam of light.
+    .quote_container positions the dark frame behind the text. A negative inset extends it beyond the text.
+    .hands_container covers the splash screen so the hands can enter from the corners.
 */
 
 .splash_screen {

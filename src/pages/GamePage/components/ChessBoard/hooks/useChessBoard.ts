@@ -17,7 +17,7 @@ import { isMoveSafe } from '../utils/lib/isMoveSafe';
 import { canAnalyzePosition, getNavigationPly, getPositionAtPly } from '../../../utils/moveNavigation';
 import { analysisPromotion, applyAnalysisMove } from '../../../utils/analysisVariation';
 
-// useChessBoard, обязан просто управлять кликами и дергать за функции как ниточки в зависимости от того, на что мы кликнули
+// Handle board clicks and delegate to the appropriate action for each target.
 
 type PendingPromotion = {
     pieceID: string;

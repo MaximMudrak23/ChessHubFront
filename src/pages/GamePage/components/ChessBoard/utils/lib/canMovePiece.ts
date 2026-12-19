@@ -6,7 +6,7 @@ import { canMoveKnight } from './moveRules/canMoveKnight';
 import { canMoveKing } from './moveRules/canMoveKing';
 import { canMovePawn } from './moveRules/canMovePawn';
 
-// Возвращает тру если так можно ходить и фолс если незя
+// Returns whether the piece can make the requested move.
 
 export function canMovePiece(
     piece: PieceType,
